@@ -1,0 +1,117 @@
+import { useState } from 'react'
+import { api, errorText, kinds, query } from '../api'
+import type { History, Kind, Ref, Work, WorkInput } from '../api'
+import { useData } from '../hooks'
+import { Page, Pager, State } from '../components'
+
+const emptyWork: WorkInput = {
+  namespace: '', identifier: '', title: '', release_date: null, duration_minutes: null,
+  description: null, studio_id: null, publisher_id: null, series_id: null, source_id: null,
+  source_reference: null, people_ids: [], tag_ids: [],
+}
+type Filter = { kind: Kind; id: string; name: string }
+type Props = { filter?: Filter; clearFilter: () => void }
+export function Library({filter, clearFilter}: Props) {
+  const [q, setQ] = useState('')
+  const [page, setPage] = useState(0)
+  const [archived, setArchived] = useState(false)
+  const [grid, setGrid] = useState(true)
+  const [revision, refresh] = useState(0)
+  const [detail, select] = useState<string | null>(null)
+  const [creating, create] = useState(false)
+  const size = 24
+  const {data, error, loading} = useData<Work[]>('/works' + query({
+    q, limit: size, offset: page*size, include_archived: archived,
+    ...(filter ? {ref_kind: filter.kind, ref_id: filter.id} : {}),
+  }), revision)
+  const changed = () => { refresh(n => n+1); create(false); select(null) }
+  if (creating) return <Page title="新增作品"><WorkEditor onClose={() => create(false)} onSaved={changed}/></Page>
+  if (detail) return <WorkDetail id={detail} back={() => select(null)} changed={changed}/>
+  return <Page title="作品资料库" caption="浏览、搜索和维护独立资料。" action={<button className="primary" onClick={() => create(true)}>＋ 新增资料</button>}>
+    {filter && <p>关联筛选：{filter.name} <button onClick={() => {clearFilter(); setPage(0)}}>清除</button></p>}
+    <div className="toolbar"><input aria-label="搜索作品" placeholder="搜索名称或编号" value={q} maxLength={250} onChange={e => {setQ(e.target.value); setPage(0)}}/>
+      <label className="inline"><input type="checkbox" checked={archived} onChange={e => {setArchived(e.target.checked); setPage(0)}}/>含归档</label>
+      <button onClick={() => setGrid(!grid)}>{grid ? '列表视图' : '网格视图'}</button></div>
+    <State loading={loading} error={error} empty={data?.length === 0}>
+      <div className={grid ? 'workgrid' : 'worklist'}>{data?.map(w => <button className="workcard" key={w.id} onClick={() => select(w.id)}>
+        <span className="mono">{w.namespace} / {w.identifier}</span><strong>{w.title}</strong>
+        <small>{w.release_date || '日期未填写'}{w.archived ? ' · 已归档' : ''}</small>
+      </button>)}</div>
+    </State>
+    <Pager page={page} size={size} count={data?.length ?? 0} setPage={setPage}/>
+  </Page>
+}
+function RefLabel({kind, id}: {kind: Kind; id: string}) {
+  const r = useData<Ref>('/references/' + kind + '/' + id)
+  return <span>{r.data?.name ?? (r.error ? id : '…')}</span>
+}
+function WorkDetail({id, back, changed}: {id: string; back: () => void; changed: () => void}) {
+  const {data: w, loading, error} = useData<Work>('/works/' + id)
+  const history = useData<History[]>('/works/' + id + '/history')
+  const [editing, edit] = useState(false)
+  const [issue, setIssue] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function archive() {
+    if (!w || !window.confirm(w.archived ? '恢复此资料？' : '归档此资料？可稍后恢复。')) return
+    setBusy(true); setIssue('')
+    try { await api('/works/' + id + (w.archived ? '/restore' : ''), w.archived ? 'POST' : 'DELETE'); changed() }
+    catch(e) { setIssue(errorText(e)) } finally {setBusy(false)}
+  }
+  return <Page title={w?.title ?? '作品详情'} action={<button onClick={back}>返回资料库</button>}>
+    <State loading={loading} error={error}>
+      {w && (editing ? <WorkEditor initial={w} onClose={() => edit(false)} onSaved={changed}/> : <>
+        <div className="panel"><div className="toolbar"><span className="mono">{w.namespace} / {w.identifier}</span>
+          {!w.archived && <button onClick={() => edit(true)}>编辑</button>}<button disabled={busy} onClick={archive}>{w.archived ? '恢复' : '归档'}</button></div>
+          {issue && <p className="error">{issue}</p>}
+          <dl><dt>发行日期</dt><dd>{w.release_date || '—'}</dd><dt>时长（分钟）</dt><dd>{w.duration_minutes ?? '—'}</dd>
+          <dt>说明</dt><dd className="preserve">{w.description || '—'}</dd>
+          {([['studios',w.studio_id],['publishers',w.publisher_id],['series',w.series_id],['sources',w.source_id]] as [Kind,string|null][]).map(([kind,rid]) => <div className="dlrow" key={kind}><dt>{kinds[kind]}</dt><dd>{rid ? <RefLabel kind={kind} id={rid}/> : '—'}</dd></div>)}
+          <dt>人员</dt><dd>{w.people_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="people" id={rid}/></span>)}</dd>
+          <dt>分类</dt><dd>{w.tag_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="tags" id={rid}/></span>)}</dd>
+          <dt>来源记录</dt><dd>{w.source_reference || '—'}</dd></dl></div>
+        <h2>修改历史</h2><State loading={history.loading} error={history.error} empty={history.data?.length===0}>
+          {history.data?.map(item => <details className="panel" key={item.id}><summary>{item.action} · {new Date(item.created_at).toLocaleString()}</summary>
+            <pre>{JSON.stringify(item.snapshot,null,2)}</pre></details>)}</State>
+      </>)}
+    </State>
+  </Page>
+}
+function ReferenceField({kind, value, onChange, multiple=false}: {
+  kind: Kind; value: string[]; onChange: (v: string[]) => void; multiple?: boolean
+}) {
+  const [q,setQ] = useState('')
+  const {data, error, loading} = useData<Ref[]>('/references/' + kind + query({q,limit:100}))
+  const [selected,setSelected] = useState('')
+  return <fieldset><legend>{kinds[kind]}</legend>
+    <div className="toolbar"><input aria-label={'搜索'+kinds[kind]} placeholder="搜索字典" value={q} maxLength={250} onChange={e=>{setQ(e.target.value);setSelected('')}}/>
+      <select aria-label={'选择'+kinds[kind]} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">选择已有资料</option>
+        {data?.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
+      <button type="button" disabled={!selected || loading} onClick={()=>{onChange(multiple ? [...new Set([...value,selected])] : [selected]);setSelected('')}}>关联</button></div>
+    {error && <small className="error">{error}</small>}
+    {value.map(id=><span className="chip" key={id}><RefLabel kind={kind} id={id}/> <button type="button" onClick={()=>onChange(value.filter(v=>v!==id))} aria-label="移除关联">×</button></span>)}
+    <small>每次显示前 100 条，可搜索缩小范围。请先在字典页创建所需资料。</small>
+  </fieldset>
+}
+function WorkEditor({initial,onClose,onSaved}: {initial?: Work; onClose: ()=>void; onSaved: ()=>void}) {
+  const [v,setV] = useState<WorkInput>(() => initial ? Object.fromEntries(
+    Object.keys(emptyWork).map(key => [key,initial[key as keyof WorkInput]])) as WorkInput : {...emptyWork})
+  const [issue,setIssue] = useState(''); const [busy,setBusy] = useState(false)
+  const field = <K extends keyof WorkInput,>(key: K,value: WorkInput[K]) => setV(old=>({...old,[key]:value}))
+  return <form className="panel form" onSubmit={async e=>{e.preventDefault();setBusy(true);setIssue('')
+    try {await api('/works'+(initial?'/'+initial.id:''),initial?'PUT':'POST',v);onSaved()}
+    catch(e){setIssue(errorText(e))} finally{setBusy(false)}}}>
+    <label>命名空间<input required maxLength={80} value={v.namespace} onChange={e=>field('namespace',e.target.value)}/></label>
+    <label>编号<input required maxLength={160} value={v.identifier} onChange={e=>field('identifier',e.target.value)}/></label>
+    <label>作品名称<input required maxLength={500} value={v.title} onChange={e=>field('title',e.target.value)}/></label>
+    <label>发行日期<input type="date" value={v.release_date??''} onChange={e=>field('release_date',e.target.value||null)}/></label>
+    <label>时长（分钟）<input type="number" min={1} max={100000} value={v.duration_minutes??''} onChange={e=>field('duration_minutes',e.target.value?Number(e.target.value):null)}/></label>
+    <label>说明<textarea maxLength={20000} value={v.description??''} onChange={e=>field('description',e.target.value||null)}/></label>
+    {([['studios','studio_id'],['publishers','publisher_id'],['series','series_id'],['sources','source_id']] as const).map(([kind,key])=>
+      <ReferenceField key={kind} kind={kind} value={v[key]?[v[key]!]:[]} onChange={ids=>field(key,ids[0]??null)}/>)}
+    <ReferenceField kind="people" multiple value={v.people_ids} onChange={ids=>field('people_ids',ids)}/>
+    <ReferenceField kind="tags" multiple value={v.tag_ids} onChange={ids=>field('tag_ids',ids)}/>
+    <label>来源记录<input maxLength={500} value={v.source_reference??''} onChange={e=>field('source_reference',e.target.value||null)}/></label>
+    {issue && <p role="alert" className="error">{issue}</p>}
+    <div className="toolbar"><button className="primary" disabled={busy}>保存</button><button type="button" onClick={onClose}>取消</button></div>
+  </form>
+}

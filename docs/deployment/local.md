@@ -10,7 +10,10 @@
 8. docker compose stop db，确认健康接口返回 503；docker compose start db，确认恢复。
 9. docker compose down 保留数据；不要使用 -v，除非明确需要删除数据库。
 
-当前未设置身份认证，不允许公网访问。CI 应验证单元测试、前端构建、Compose 与真实数据库连通性。依赖直接版本已固定；传递依赖锁文件待实际安装后生成。
+旧版本未设置身份认证；v0.2.0 新增单管理员，仍不允许公网访问。CI 应验证单元测试、前端构建、Compose 与真实数据库连通性。依赖直接版本已固定；传递依赖锁文件待实际安装后生成。
 
 ## v0.1.0
 升级前备份数据库。Compose 会先运行 migrate 服务；该容器成功退出是正常状态。查看 docker compose logs migrate 确认迁移。打开 /api/docs 使用资料接口。CI 冒烟脚本只允许在独立测试库运行。禁止在个人库执行 CI 脚本或 down -v。
+
+## v0.2.0
+升级前备份；现有 .env 补充 ADMIN_USERNAME=admin 和独立 ADMIN_PASSWORD（至少 16 位，不得使用示例占位符）。保留原数据库密码。运行 docker compose up --build -d，确认 migrate 成功。浏览器登录；资料 API 需会话 Cookie。仅本机 HTTP，远程访问及 HTTPS 安全 Cookie 方案待后续验证。

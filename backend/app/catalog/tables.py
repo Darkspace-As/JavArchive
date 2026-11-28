@@ -103,3 +103,10 @@ sa.Index("ix_history_work", metadata_history.c.work_id)
 sa.Index("ix_work_people_entity", work_people.c.entity_id)
 sa.Index("ix_work_tags_entity", work_tags.c.entity_id)
 REFERENCE_TABLES = {table.name: table for table in (people, studios, publishers, series, tags, sources)}
+
+admin_sessions = sa.Table(
+    "admin_sessions", metadata,
+    sa.Column("token_hash", sa.String(64), primary_key=True),
+    sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+)
+sa.Index("ix_admin_sessions_expiry", admin_sessions.c.expires_at)

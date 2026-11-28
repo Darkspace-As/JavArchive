@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     postgres_db: str = "javarchive"
     postgres_user: str = "javarchive"
     postgres_password: SecretStr
+    admin_username: str = "admin"
+    admin_password: SecretStr | None = None
 
 
 @lru_cache

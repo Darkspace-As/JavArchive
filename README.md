@@ -4,7 +4,7 @@
 
 JavArchive 是独立、自托管、可扩展的影片资料数据库与个人资料管理平台，不依赖本地媒体文件。
 
-**当前版本：v0.1.0（核心资料库，待运行验收）**。新增核心数据模型、迁移、资料 CRUD、去重、JSON/CSV 交换和历史记录。通过本机 `/api/docs` 使用；完整网页资料库、数据采集、插件运行时仍待开发。
+**当前版本：v0.2.0（基础 Web 平台，待运行验收）**。包含管理员登录、资料浏览与编辑、编号和名称搜索、字典管理、统计、JSON/CSV 交换。主动采集及插件运行时仍待开发。
 
 ## 技术栈
 
@@ -16,13 +16,13 @@ Python 3.12 · FastAPI · SQLAlchemy · PostgreSQL 16 · React 19 · TypeScript 
 
 ```sh
 cp .env.example .env
-# 编辑 .env，替换数据库密码（至少 24 位随机字母数字）
+# 编辑 .env，设置数据库密码及独立管理员密码（至少 16 位，推荐 24 位以上随机字符）
 docker compose up --build -d
 docker compose ps
 curl -f http://127.0.0.1:8080/api/v1/health
 ```
 
-浏览器打开 http://127.0.0.1:8080。API 和数据库不直接暴露宿主机端口；网页默认只绑定本机。当前没有用户认证，禁止直接发布到公网。
+浏览器打开 http://127.0.0.1:8080。API 和数据库不直接暴露宿主机端口；网页默认只绑定本机。使用 .env 中 ADMIN_USERNAME 和 ADMIN_PASSWORD 登录。仍仅支持本机部署，禁止直接发布到公网。
 
 停止：`docker compose down`（保留数据库卷）。
 
@@ -36,7 +36,7 @@ curl -f http://127.0.0.1:8080/api/v1/health
 - [部署与验证](docs/deployment/local.md)
 - [数据库设计](docs/database/catalog-v1.md)
 - [资料 API](docs/development/catalog-api.md)
-- [开发日志](docs/devlog/v0.1.0.md)
+- [开发日志](docs/devlog/v0.2.0.md)
 - [版本记录](CHANGELOG.md)
 
 本仓库当前为私人开发项目；暂不授予第三方代码再发布许可。所有接入资料须具备合法使用权。

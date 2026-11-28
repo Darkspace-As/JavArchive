@@ -2,6 +2,7 @@ from functools import lru_cache
 
 from sqlalchemy import URL, create_engine, text
 from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 
@@ -23,3 +24,8 @@ def get_engine() -> Engine:
 def check_database() -> bool:
     with get_engine().connect() as connection:
         return connection.execute(text("SELECT 1")).scalar_one() == 1
+
+
+def session():
+    with Session(get_engine()) as db:
+        yield db

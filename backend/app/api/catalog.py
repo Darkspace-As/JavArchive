@@ -11,15 +11,10 @@ from app.catalog.exchange import export_csv, parse_csv
 from app.catalog.schemas import (
     Batch, HistoryOutput, ImportResult, RefInput, RefOutput, WorkInput, WorkOutput, normalize,
 )
-from app.database.session import get_engine
+from app.database.session import session
 
 router = APIRouter()
 Kind = Literal["people", "studios", "publishers", "series", "tags", "sources"]
-
-
-def session():
-    with Session(get_engine()) as db:
-        yield db
 
 
 DB = Annotated[Session, Depends(session)]
@@ -34,9 +29,12 @@ def ref_row(db, table, entity_id):
 
 @router.get("/references/{kind}", response_model=list[RefOutput])
 def list_references(kind: Kind, db: DB, limit: int = Query(100, ge=1, le=500),
-                    offset: int = Query(0, ge=0)):
+                    offset: int = Query(0, ge=0), q: str = Query('', max_length=250)):
     table = t.REFERENCE_TABLES[kind]
-    return db.execute(sa.select(table.c.id, table.c.name, table.c.created_at).order_by(
+    stmt = sa.select(table.c.id, table.c.name, table.c.created_at)
+    if q.strip():
+        stmt = stmt.where(table.c.name_key.contains(normalize(q), autoescape=True))
+    return db.execute(stmt.order_by(
         table.c.name_key, table.c.id
     ).limit(limit).offset(offset)).mappings().all()
 
@@ -92,18 +90,39 @@ def delete_reference(kind: Kind, entity_id: UUID, db: DB):
     return Response(status_code=204)
 
 
-def work_page(db, limit, offset, include_archived=False):
+def work_page(db, limit, offset, include_archived=False, q='', ref_kind=None, ref_id=None):
     stmt = sa.select(t.works.c.id)
     if not include_archived:
         stmt = stmt.where(t.works.c.archived.is_(False))
+    if q.strip():
+        ident = t.work_identifiers
+        stmt = stmt.where(sa.or_(
+            t.works.c.title.icontains(q.strip(), autoescape=True),
+            sa.exists(sa.select(ident.c.work_id).where(
+                ident.c.work_id == t.works.c.id,
+                ident.c.value.contains(normalize(q), autoescape=True),
+            )),
+        ))
+    if ref_kind in ("people", "tags") and ref_id:
+        link = t.work_people if ref_kind == "people" else t.work_tags
+        stmt = stmt.where(sa.exists(sa.select(link.c.work_id).where(
+            link.c.work_id == t.works.c.id, link.c.entity_id == ref_id
+        )))
+    elif ref_kind and ref_id:
+        field = {"studios": "studio_id", "publishers": "publisher_id",
+                 "series": "series_id", "sources": "source_id"}[ref_kind]
+        stmt = stmt.where(t.works.c[field] == ref_id)
     ids = list(db.scalars(stmt.order_by(t.works.c.id).limit(limit).offset(offset)))
     return [s.get_work(db, work_id) for work_id in ids]
 
 
 @router.get("/works", response_model=list[WorkOutput])
 def list_works(db: DB, limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0),
-               include_archived: bool = False):
-    return work_page(db, limit, offset, include_archived)
+               include_archived: bool = False, q: str = Query('', max_length=250),
+               ref_kind: Kind | None = None, ref_id: UUID | None = None):
+    if bool(ref_kind) != bool(ref_id):
+        raise HTTPException(422, 'Specify both ref_kind and ref_id')
+    return work_page(db, limit, offset, include_archived, q, ref_kind, ref_id)
 
 
 @router.post("/works", response_model=WorkOutput, status_code=201)
@@ -166,3 +185,18 @@ def json_export(db: DB, limit: int = Query(500, ge=1, le=500), offset: int = Que
 def csv_export(db: DB, limit: int = Query(500, ge=1, le=500), offset: int = Query(0, ge=0)):
     return Response(export_csv(work_page(db, limit, offset)), media_type="text/csv",
                     headers={"Content-Disposition": 'attachment; filename="works.csv"'})
+
+
+@router.get("/stats")
+def stats(db: DB) -> dict[str, int]:
+    result = {
+        "works": db.scalar(sa.select(sa.func.count()).select_from(t.works).where(
+            t.works.c.archived.is_(False)
+        )),
+        "archived": db.scalar(sa.select(sa.func.count()).select_from(t.works).where(
+            t.works.c.archived.is_(True)
+        )),
+    }
+    for kind, table in t.REFERENCE_TABLES.items():
+        result[kind] = db.scalar(sa.select(sa.func.count()).select_from(table))
+    return result

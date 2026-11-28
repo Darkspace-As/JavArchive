@@ -7,6 +7,7 @@ from sqlalchemy.pool import StaticPool
 from app.api.catalog import session
 from app.catalog.tables import metadata
 from app.main import app
+from app.security.auth import require_admin
 
 
 @pytest.fixture
@@ -25,6 +26,7 @@ def client():
             yield db
 
     app.dependency_overrides[session] = override
+    app.dependency_overrides[require_admin] = lambda: 'admin'
     with TestClient(app, base_url="http://localhost") as client:
         yield client
     app.dependency_overrides.clear()
@@ -84,3 +86,15 @@ def test_same_origin_and_reference_list(client):
     assert response.status_code == 201
     assert client.get("/api/v1/references/tags").json()[0]["name"] == "Example tag"
     assert client.get("/api/v1/works", headers={"Host": "untrusted.example"}).status_code == 400
+
+
+def test_search_stats_and_related(client):
+    tag = client.post("/api/v1/references/tags", json={"name": "Synthetic"}).json()["id"]
+    body = {"namespace": "test", "identifier": "xyz-1", "title": "A sample",
+            "tag_ids": [tag]}
+    assert client.post("/api/v1/works", json=body).status_code == 201
+    assert len(client.get("/api/v1/works?q=XYZ").json()) == 1
+    assert len(client.get("/api/v1/works?q=sample").json()) == 1
+    assert client.get("/api/v1/works?q=missing").json() == []
+    assert len(client.get("/api/v1/works", params={"ref_kind": "tags", "ref_id": tag}).json()) == 1
+    assert client.get("/api/v1/stats").json()["works"] == 1
