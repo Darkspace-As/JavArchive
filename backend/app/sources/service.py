@@ -32,8 +32,11 @@ def available():
     return result
 
 
-def get(db, source_id):
-    row = db.execute(sa.select(table).where(table.c.id == source_id)).mappings().one_or_none()
+def get(db, source_id, *, lock=False):
+    stmt = sa.select(table).where(table.c.id == source_id)
+    if lock:
+        stmt = stmt.with_for_update()
+    row = db.execute(stmt).mappings().one_or_none()
     if row is None:
         raise HTTPException(404, "Source profile not found")
     return dict(row)
@@ -76,14 +79,15 @@ def save(db, body, source_id=None):
 
 
 def preview(db, source_id, request):
-    row = get(db, source_id)
+    row = get(db, source_id, lock=True)
     if not row["enabled"] or not row["authorized"]:
         raise HTTPException(409, "Enable and authorize source first")
     plugin = plugins.lookup(row["plugin_id"])
     if not plugins.settings_for(db, row["plugin_id"])["enabled"]:
         raise HTTPException(409, "Enable provider plugin first")
     caps = capabilities(plugin)
-    if not caps or not caps.offline or row["mode"] not in caps.modes:
+    if (not caps or not caps.offline or row["mode"] not in caps.modes
+            or not set(row["fields"]).issubset(caps.fields)):
         raise HTTPException(422, "Unsupported provider or mode")
     if row["mode"] == "lookup" and not request.identifier:
         raise HTTPException(422, "Identifier required")
@@ -101,7 +105,9 @@ def preview(db, source_id, request):
     cutoff = now - timedelta(seconds=row["min_interval_seconds"])
     acquired = db.execute(table.update().where(
         table.c.id == source_id, table.c.enabled.is_(True), table.c.authorized.is_(True),
-        sa.or_(table.c.last_preview_at.is_(None), table.c.last_preview_at <= cutoff)
+        sa.or_(table.c.last_preview_at.is_(None), table.c.last_preview_at <= cutoff),
+        sa.or_(table.c.last_status.is_(None), table.c.last_status != "running",
+               table.c.last_preview_at <= now - timedelta(seconds=30))
     ).values(last_preview_at=now, last_status="running"))
     if acquired.rowcount != 1:
         db.rollback()
