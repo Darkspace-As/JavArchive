@@ -2,7 +2,7 @@
 import unicodedata
 from typing import Literal
 
-from javarchive_sdk import Manifest, PluginResult, StrictModel, WorkDraft
+from javarchive_sdk import Manifest, PluginResult, ProviderCapabilities, ProviderRequest, StrictModel, WorkDraft
 from pydantic import Field
 
 
@@ -16,17 +16,25 @@ class SyntheticConfig(StrictModel):
 
 
 class Synthetic:
-    manifest = Manifest(id="javarchive.synthetic", name="Synthetic catalog", version="1.0.0",
+    manifest = Manifest(id="javarchive.synthetic", name="Synthetic catalog", version="1.1.0",
                         kind="provider", description="Offline fictional test records")
     config_model = SyntheticConfig
-    input_model = Empty
+    input_model = ProviderRequest
+    capabilities = ProviderCapabilities(modes=['full', 'lookup'],
+                                        fields=['source_reference'], offline=True)
 
     def run(self, config, payload):
+        if payload.mode not in self.capabilities.modes:
+            raise ValueError('Unsupported mode')
+        if payload.mode == 'lookup' and not payload.identifier:
+            raise ValueError('Identifier required')
         return PluginResult(works=[
             WorkDraft(namespace="synthetic", identifier=f"{config.prefix}-{i:03d}",
                       title=f"Synthetic catalog record {i}",
                       source_reference="synthetic fixture")
             for i in range(1, config.count + 1)
+            if payload.mode == 'full' or payload.identifier.casefold() ==
+            f'{config.prefix}-{i:03d}'.casefold()
         ])
 
 

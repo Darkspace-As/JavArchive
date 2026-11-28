@@ -12,3 +12,6 @@ SDK 版本 1，包 javarchive-plugin-sdk，Python entry point 组 javarchive.plu
 
 ## API
 GET /api/v1/plugins；PUT /api/v1/plugins/{id}/config；POST /api/v1/plugins/{id}/run；GET /api/v1/plugins/{id}/runs。均需管理员会话。配置请求 {enabled,config}，运行请求 {mode,payload}。插件日志按页查询。当前 UI 仅支持配置、启停、预览、执行与日志。
+
+## SDK 1.1（v0.3.1）
+新增可选 ProviderCapabilities 和 ProviderRequest。能力明确声明 modes、fields、offline；旧插件仍可走原插件接口。来源中心只接受显式声明 offline=True 的已安装 provider。内置 Synthetic 支持 full、lookup，默认 full，旧空请求兼容。增量与补全仅保留枚举，未实现的能力不能声明或选择。见 source-profiles.md。

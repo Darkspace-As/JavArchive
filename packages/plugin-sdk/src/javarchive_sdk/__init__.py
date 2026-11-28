@@ -44,3 +44,19 @@ class Plugin(Protocol):
     input_model: type[BaseModel]
 
     def run(self, config: BaseModel, payload: BaseModel) -> PluginResult: ...
+
+
+CollectionMode = Literal["full", "incremental", "lookup", "repair"]
+OptionalField = Literal["release_date", "duration_minutes", "description", "source_reference"]
+
+
+class ProviderCapabilities(StrictModel):
+    """Additive SDK 1.1 contract; only declare implemented modes."""
+    modes: list[CollectionMode] = Field(min_length=1, max_length=4)
+    fields: list[OptionalField] = Field(default_factory=list, max_length=4)
+    offline: bool = True
+
+
+class ProviderRequest(StrictModel):
+    mode: CollectionMode = "full"
+    identifier: str | None = Field(default=None, min_length=1, max_length=160)

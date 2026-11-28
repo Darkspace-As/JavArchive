@@ -134,3 +134,22 @@ plugin_runs = sa.Table(
     sa.Column("finished_at", sa.DateTime(timezone=True)),
 )
 sa.Index("ix_plugin_runs_plugin", plugin_runs.c.plugin_id, plugin_runs.c.started_at)
+
+source_profiles = sa.Table(
+    "source_profiles", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("name", sa.String(250), nullable=False),
+    sa.Column("plugin_id", sa.String(80), nullable=False),
+    sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.false()),
+    sa.Column("authorized", sa.Boolean(), nullable=False, server_default=sa.false()),
+    sa.Column("authorization_note", sa.String(500), nullable=False),
+    sa.Column("mode", sa.String(20), nullable=False),
+    sa.Column("fields", sa.JSON(), nullable=False),
+    sa.Column("config", sa.JSON(), nullable=False),
+    sa.Column("min_interval_seconds", sa.Integer(), nullable=False),
+    sa.Column("last_preview_at", sa.DateTime(timezone=True)),
+    sa.Column("last_status", sa.String(20)),
+    sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+    sa.CheckConstraint("min_interval_seconds >= 15 AND min_interval_seconds <= 86400",
+                       name="ck_source_interval"),
+)

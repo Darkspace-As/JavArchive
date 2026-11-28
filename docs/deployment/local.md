@@ -20,3 +20,6 @@
 
 ## v0.3.0
 沿用原 .env。Compose 后端构建上下文改为仓库根目录，以安装独立 SDK 和内置插件包。升级前备份，运行 docker compose up --build -d，检查 migrate 日志。登录后进入插件中心，用 Synthetic catalog 预览合成资料，确认计数不变；明确导入后再次导入应跳过。真实数据库请不要导入不需要的测试记录。CI 使用独立临时库验证。
+
+## v0.3.1
+保留 .env 与数据库卷，升级前备份。重建 Compose 后检查 0004_source_profiles 迁移。管理员登录后先启用 Synthetic catalog，再创建来源配置；确认离线预览不改变作品数，连续预览被 429 拒绝。未实现网络连通测试及定时任务。

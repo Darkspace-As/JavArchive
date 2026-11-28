@@ -42,3 +42,15 @@ assert call('/stats')['works'] == 1
 assert call('/plugins/javarchive.synthetic/run', {'mode': 'import'})['created'] == 2
 assert call('/plugins/javarchive.synthetic/run', {'mode': 'import'})['skipped'] == 2
 assert call('/stats')['works'] == 3
+
+profiles = call('/source-profiles/providers')
+assert any(p['manifest']['id'] == 'javarchive.synthetic' for p in profiles)
+source = call('/source-profiles', {
+    'name': 'CI synthetic profile', 'plugin_id': 'javarchive.synthetic',
+    'enabled': True, 'authorized': True, 'authorization_note': 'Synthetic test',
+    'mode': 'lookup', 'config': {'count': 2}, 'fields': ['source_reference']
+})
+preview = call('/source-profiles/' + source['id'] + '/preview', {'identifier': 'demo-002'})
+assert preview['produced'] == 1
+assert preview['works'][0]['identifier'] == 'demo-002'
+assert call('/stats')['works'] == 3
