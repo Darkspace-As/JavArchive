@@ -25,7 +25,7 @@ def client():
             yield db
 
     app.dependency_overrides[session] = override
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://localhost") as client:
         yield client
     app.dependency_overrides.clear()
     engine.dispose()
@@ -76,3 +76,11 @@ def test_atomic_import_and_invalid_reference(client):
     assert client.get("/api/v1/export/json").json() == {"works": []}
     assert client.post("/api/v1/works", json=rows["works"][0],
                        headers={"Origin": "https://untrusted.example"}).status_code == 403
+
+
+def test_same_origin_and_reference_list(client):
+    response = client.post("/api/v1/references/tags", json={"name": "Example tag"},
+                           headers={"Origin": "http://localhost"})
+    assert response.status_code == 201
+    assert client.get("/api/v1/references/tags").json()[0]["name"] == "Example tag"
+    assert client.get("/api/v1/works", headers={"Host": "untrusted.example"}).status_code == 400

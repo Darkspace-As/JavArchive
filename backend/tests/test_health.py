@@ -3,7 +3,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.main import app
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 
 
 def test_ready(monkeypatch):
