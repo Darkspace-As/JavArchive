@@ -9,12 +9,13 @@ import { References } from './pages/References'
 import { DataCenter } from './pages/DataCenter'
 import { Plugins } from './pages/Plugins'
 import { SourceProfiles } from './pages/SourceProfiles'
+import { Tasks } from './pages/Tasks'
 import './style.css'
 
-type View = 'home'|'works'|Kind|'data'|'plugins'|'collection'|'settings'
+type View = 'home'|'works'|Kind|'data'|'plugins'|'collection'|'tasks'|'settings'
 type Filter = {kind: Kind;id: string;name: string}
 const menu: [View,string][] = [['home','首页概览'],['works','作品资料库'],
-  ...Object.entries(kinds) as [Kind,string][],['data','数据中心'],['plugins','插件中心'],['collection','数据采集中心'],['settings','系统设置']]
+  ...Object.entries(kinds) as [Kind,string][],['data','数据中心'],['plugins','插件中心'],['collection','数据采集中心'],['tasks','后台任务中心'],['settings','系统设置']]
 function Login({onLogin}: {onLogin:(user:Identity)=>void}) {
   const [username,setName]=useState('admin');const [password,setPassword]=useState('')
   const [busy,setBusy]=useState(false);const [error,setError]=useState('')
@@ -29,7 +30,7 @@ function Login({onLogin}: {onLogin:(user:Identity)=>void}) {
 }
 function Home({navigate}:{navigate:(v:View)=>void}) {
   const stats=useData<Record<string,number>>('/stats')
-  return <Page title="工作台" caption="真实数据库概览 · JavArchive v0.3.1">
+  return <Page title="工作台" caption="真实数据库概览 · JavArchive v0.4.0">
     <State loading={stats.loading} error={stats.error}>
       <div className="stats">{([['works','作品资料'],['people','人员'],['studios','制作商'],['tags','标签'],['archived','归档作品']] as const).map(([key,label])=>
         <button className="stat" key={key} onClick={()=>navigate(key==='archived'?'works':key)}><span>{label}</span><strong>{stats.data?.[key]??'—'}</strong></button>)}</div>
@@ -42,7 +43,7 @@ function Settings({theme,change}:{theme:string;change:(t:string)=>void}) {
   return <Page title="系统设置" caption="本机工作区偏好"><div className="panel form">
     <label>显示主题<select value={theme} onChange={e=>change(e.target.value)}><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
     <State loading={health.loading} error={health.error}><p>后端版本：{health.data?.version} · 数据库：{health.data?.database}</p></State>
-    <p>当前为单管理员、本机部署版本；来源配置与离线预览已加入；自动采集任务仍待开发。</p></div></Page>
+    <p>当前为单管理员、本机部署版本；后台 Worker 已加入；真实在线来源与定时任务仍待开发。</p></div></Page>
 }
 function App() {
   const [user,setUser]=useState<Identity|null>(null);const [ready,setReady]=useState(false)
@@ -60,10 +61,10 @@ function App() {
   const related=(kind:Kind,ref:Ref)=>{setFilter({kind,id:ref.id,name:ref.name});setView('works')}
   if(!ready)return <div className="login"><p role="status">检查登录状态…</p></div>
   if(!user)return <>{error&&<div className="notice">{error} <button onClick={()=>setRetry(n=>n+1)}>重试</button></div>}<Login onLogin={u=>{setUser(u);setError('');setView('home')}}/></>
-  return <div className="shell"><aside><div className="brand">JavArchive <small>0.3.1</small></div><nav aria-label="主导航">
+  return <div className="shell"><aside><div className="brand">JavArchive <small>0.4.0</small></div><nav aria-label="主导航">
     {menu.map(([id,label])=><button key={id} aria-current={view===id?'page':undefined} onClick={()=>navigate(id)}>{label}</button>)}</nav>
     <div className="account"><span>{user.username}</span><button onClick={async()=>{try{await api('/auth/logout','POST');setUser(null);setView('home');setFilter(undefined);setError('')}catch(e){setError(errorText(e))}}}>退出</button></div></aside>
     <main>{error&&<p className="error">{error}</p>}{view==='home'?<Home navigate={navigate}/>:view==='works'?<Library key={filter?.id??'all'} filter={filter} clearFilter={()=>setFilter(undefined)}/>:
-      view==='data'?<DataCenter/>:view==='plugins'?<Plugins/>:view==='collection'?<SourceProfiles/>:view==='settings'?<Settings theme={theme} change={setTheme}/>:<References key={view} kind={view} related={related}/>}</main></div>
+      view==='data'?<DataCenter/>:view==='plugins'?<Plugins/>:view==='collection'?<SourceProfiles/>:view==='tasks'?<Tasks/>:view==='settings'?<Settings theme={theme} change={setTheme}/>:<References key={view} kind={view} related={related}/>}</main></div>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App/></StrictMode>)

@@ -148,8 +148,32 @@ source_profiles = sa.Table(
     sa.Column("config", sa.JSON(), nullable=False),
     sa.Column("min_interval_seconds", sa.Integer(), nullable=False),
     sa.Column("last_preview_at", sa.DateTime(timezone=True)),
+    sa.Column("last_collection_at", sa.DateTime(timezone=True)),
     sa.Column("last_status", sa.String(20)),
     sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
     sa.CheckConstraint("min_interval_seconds >= 15 AND min_interval_seconds <= 86400",
                        name="ck_source_interval"),
 )
+
+collection_tasks = sa.Table(
+    "collection_tasks", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("source_id", sa.Uuid(), sa.ForeignKey("source_profiles.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("identifier", sa.String(160)),
+    sa.Column("profile_hash", sa.String(64), nullable=False),
+    sa.Column("status", sa.String(20), nullable=False),
+    sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
+    sa.Column("available_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("lease_until", sa.DateTime(timezone=True)),
+    sa.Column("claim_token", sa.Uuid()),
+    sa.Column("produced", sa.Integer(), nullable=False, server_default="0"),
+    sa.Column("created", sa.Integer(), nullable=False, server_default="0"),
+    sa.Column("skipped", sa.Integer(), nullable=False, server_default="0"),
+    sa.Column("error", sa.String(160)),
+    sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+    sa.Column("started_at", sa.DateTime(timezone=True)),
+    sa.Column("finished_at", sa.DateTime(timezone=True)),
+    sa.CheckConstraint("status IN ('pending','running','succeeded','failed')", name="ck_task_status"),
+)
+sa.Index("ix_tasks_ready", collection_tasks.c.status, collection_tasks.c.available_at)
+sa.Index("ix_tasks_source", collection_tasks.c.source_id, collection_tasks.c.created_at)

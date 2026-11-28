@@ -5,7 +5,7 @@ import { Page, Pager, State } from '../components'
 
 type Provider = {manifest:{id:string;name:string;version:string};capabilities:{modes:string[];fields:string[];offline:boolean};config_schema:Record<string,unknown>}
 type ProfileInput = {name:string;plugin_id:string;enabled:boolean;authorized:boolean;authorization_note:string;mode:string;fields:string[];config:Record<string,unknown>;min_interval_seconds:number}
-type Profile = ProfileInput & {id:string;last_preview_at:string|null;last_status:string|null;created_at:string}
+type Profile = ProfileInput & {id:string;last_preview_at:string|null;last_collection_at:string|null;last_status:string|null;created_at:string}
 type Result = {produced:number;works:Record<string,unknown>[];offline:boolean}
 const modeNames:Record<string,string>={full:'全量样本',lookup:'指定编号',incremental:'增量',repair:'补全'}
 const fieldNames:Record<string,string>={release_date:'发行日期',duration_minutes:'时长',description:'说明',source_reference:'来源记录'}
@@ -19,7 +19,7 @@ export function SourceProfiles() {
   const profiles=useData<Profile[]>('/source-profiles'+query({limit:size,offset:page*size}),revision)
   const close=()=>{setEditing(null);refresh(n=>n+1)}
   if(editing!==null && providers.data) return <Editor key={editing==='new'?'new':editing.id} providers={providers.data} initial={editing==='new'?undefined:editing} close={close}/>
-  return <Page title="数据采集中心" caption="独立配置经过审核的数据来源。当前只提供离线预览验证，不会执行在线采集或定时入库。" action={<button className="primary" disabled={!providers.data?.length} onClick={()=>setEditing('new')}>＋ 新建来源</button>}>
+  return <Page title="数据采集中心" caption="独立配置经过审核的数据来源。支持离线预览和手动提交后台导入任务，尚未执行在线采集或定时任务。" action={<button className="primary" disabled={!providers.data?.length} onClick={()=>setEditing('new')}>＋ 新建来源</button>}>
     <State loading={providers.loading} error={providers.error}><div className="panel"><h2>可用来源接口</h2>
       {providers.data?.map(p=><p key={p.manifest.id}>{p.manifest.name} · {p.capabilities.modes.map(m=>modeNames[m]??m).join(' / ')} · 离线</p>)}
       <small>请先在插件中心启用对应插件，再配置来源；所有新来源默认关闭。</small></div></State>
@@ -65,6 +65,14 @@ function Editor({providers,initial,close}:{providers:Provider[];initial?:Profile
       setBusy(false)
     }
   }
+  async function enqueue(){
+    if(!saved||!window.confirm('提交后台导入任务？合成测试资料将被写入数据库，重复编号跳过。'))return
+    setBusy(true);setError('');setNotice('')
+    try {
+      const t=await api<{id:string}>('/tasks','POST',{source_id:saved.id,...(saved.mode==='lookup'?{identifier}:{})})
+      setNotice('任务已提交：'+t.id+'，请在后台任务中心查看。')
+    }catch(e){setError(errorText(e))}finally{setBusy(false)}
+  }
   return <Page title={saved?'配置来源':'新建来源'} caption="本版配置仅适用于已审核的离线来源" action={<button onClick={close}>返回</button>}>
     <form className="panel form" onSubmit={e=>{e.preventDefault();void save()}}>
       <label>来源名称<input required maxLength={250} value={form.name} onChange={e=>change({name:e.target.value})}/></label>
@@ -83,7 +91,8 @@ function Editor({providers,initial,close}:{providers:Provider[];initial?:Profile
     </form>
     <div className="panel form"><h2>连接验证与数据预览</h2><p>当前为本地插件试运行，不代表已验证网络连通性。启用来源及插件、保存配置后可预览。</p>
       {saved?.mode==='lookup'&&<label>指定编号<input maxLength={160} value={identifier} onChange={e=>setIdentifier(e.target.value)}/></label>}
-      <button disabled={busy||dirty||!saved?.enabled||(saved.mode==='lookup'&&!identifier.trim())} onClick={preview}>测试并预览</button>
+      <div className="toolbar"><button disabled={busy||dirty||!saved?.enabled||(saved.mode==='lookup'&&!identifier.trim())} onClick={preview}>测试并预览</button>
+      <button className="primary" disabled={busy||dirty||!saved?.enabled||(saved.mode==='lookup'&&!identifier.trim())} onClick={enqueue}>提交后台导入</button></div>
       {saved?.last_preview_at&&<small>最近预览：{new Date(saved.last_preview_at).toLocaleString()} · {saved.last_status}</small>}
       {notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="error">{error}</p>}
       {result&&<><p>返回 {result.produced} 条资料</p><pre>{JSON.stringify(result.works,null,2)}</pre></>}

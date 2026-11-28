@@ -4,7 +4,7 @@
 
 JavArchive 是独立、自托管、可扩展的影片资料数据库与个人资料管理平台，不依赖本地媒体文件。
 
-**当前版本：v0.3.1（来源配置，待运行验收）**。新增来源独立配置、授权确认、能力与字段选择、最小预览间隔、离线预览。实际在线采集、后台任务、定时同步与合并仍待开发。
+**当前版本：v0.4.0（后台任务引擎，待运行验收）**。新增持久化任务队列、独立 Worker、后台导入、任务历史与中断恢复。仅支持经过审核的离线来源；真实网站采集、定时同步及数据合并仍待开发。
 
 ## 技术栈
 
@@ -32,7 +32,7 @@ curl -f http://127.0.0.1:8080/api/v1/health
 
 ## 数据采集中心
 
-先在插件中心启用 Synthetic catalog，再进入数据采集中心创建来源，填写合成测试授权说明，启用并保存后进行离线预览。当前仅支持全量样本和指定编号，不自动写入作品数据库。
+先在插件中心启用 Synthetic catalog，再进入数据采集中心创建来源，填写合成测试授权说明，启用并保存后进行离线预览。当前仅支持全量样本和指定编号。预览不写入数据库；明确提交后台导入后，Worker 验证并保存资料。后台任务中心展示真实状态与计数。
 
 ## 文档
 
@@ -41,11 +41,12 @@ curl -f http://127.0.0.1:8080/api/v1/health
 - [开发规范](AGENTS.md)
 - [插件接口设计](docs/plugins/contract.md)
 - [来源配置接口](docs/plugins/source-profiles.md)
+- [任务引擎](docs/architecture/task-engine.md)
 - [安全边界](docs/SECURITY.md)
 - [部署与验证](docs/deployment/local.md)
 - [数据库设计](docs/database/catalog-v1.md)
 - [资料 API](docs/development/catalog-api.md)
-- [开发日志](docs/devlog/v0.3.1.md)
+- [开发日志](docs/devlog/v0.4.0.md)
 - [版本记录](CHANGELOG.md)
 
 本仓库当前为私人开发项目；暂不授予第三方代码再发布许可。所有接入资料须具备合法使用权。

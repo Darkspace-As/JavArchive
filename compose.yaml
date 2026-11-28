@@ -44,6 +44,17 @@ services:
       timeout: 5s
       retries: 6
     restart: unless-stopped
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.tasks.worker"]
+    environment: *db_env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 45s
+    restart: unless-stopped
   web:
     build: ./frontend
     ports:

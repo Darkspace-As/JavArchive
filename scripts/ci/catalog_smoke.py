@@ -54,3 +54,20 @@ preview = call('/source-profiles/' + source['id'] + '/preview', {'identifier': '
 assert preview['produced'] == 1
 assert preview['works'][0]['identifier'] == 'demo-002'
 assert call('/stats')['works'] == 3
+
+import time
+source2 = call('/source-profiles', {
+    'name': 'CI worker profile', 'plugin_id': 'javarchive.synthetic',
+    'enabled': True, 'authorized': True, 'authorization_note': 'Synthetic test',
+    'mode': 'full', 'config': {'count': 2, 'prefix': 'worker-ci'},
+    'fields': ['source_reference']
+})
+job = call('/tasks', {'source_id': source2['id']})
+for _ in range(40):
+    state = call('/tasks/' + job['id'])
+    if state['status'] in ('succeeded', 'failed'):
+        break
+    time.sleep(1)
+assert state['status'] == 'succeeded', state
+assert state['created'] == 2
+assert call('/stats')['works'] == 5

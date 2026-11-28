@@ -31,6 +31,7 @@ class SourceInput(StrictModel):
 class SourceOutput(SourceInput):
     id: UUID
     last_preview_at: datetime | None
+    last_collection_at: datetime | None
     last_status: str | None
     created_at: datetime
 

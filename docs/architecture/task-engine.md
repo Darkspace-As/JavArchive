@@ -1,0 +1,9 @@
+# 后台任务引擎 v0.4.0
+
+API 仅接受已启用且记录授权说明的离线来源。每来源最多一个 pending/running 任务；PostgreSQL 来源行锁串行化入队。任务记录来源配置摘要，执行前重新校验；配置改变后需新建任务。支持 full 和 lookup。无真实网络访问、调度或跨来源合并。
+
+状态 pending → running → succeeded/failed。Worker 使用 SELECT FOR UPDATE SKIP LOCKED 领取、提交 60 秒租约及随机领取令牌，执行时重新锁定任务、来源及插件配置行。持锁期间子进程限时 15 秒，核心校验输出；数据库导入和成功状态同事务提交。进程崩溃时未提交数据回滚；租约过期后可重新领取，最多三次中断领取。普通执行失败直接失败，人工重提；自动退避、取消、细粒度日志将在 v0.4.3 加入。失败错误仅固定文本。SQLite 测试仅验证功能，不证明 PostgreSQL 并发安全。
+
+任务遵守来源最小间隔（最近预览或成功采集起算），等待时回到 pending，不消耗领取次数。失败不记录成功采集时间；网络请求级限流尚未实现。插件执行过程占用数据库连接，当前只适用于少量有界任务，后续需实测并优化。字段按配置过滤，重复编号跳过，不改已有作品；尚无字段级来源或合并。
+
+API（管理员会话）：POST /api/v1/tasks {source_id, identifier?} 返回 202；GET /api/v1/tasks?status=&limit=&offset=；GET /api/v1/tasks/{id}。Worker 通过 python -m app.tasks.worker 独立执行。网页每 5 秒刷新任务列表。禁止将未完成测试标记为通过。

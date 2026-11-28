@@ -106,6 +106,7 @@ def preview(db, source_id, request):
     acquired = db.execute(table.update().where(
         table.c.id == source_id, table.c.enabled.is_(True), table.c.authorized.is_(True),
         sa.or_(table.c.last_preview_at.is_(None), table.c.last_preview_at <= cutoff),
+        sa.or_(table.c.last_collection_at.is_(None), table.c.last_collection_at <= cutoff),
         sa.or_(table.c.last_status.is_(None), table.c.last_status != "running",
                table.c.last_preview_at <= now - timedelta(seconds=30))
     ).values(last_preview_at=now, last_status="running"))

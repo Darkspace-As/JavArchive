@@ -23,3 +23,6 @@
 
 ## v0.3.1
 保留 .env 与数据库卷，升级前备份。重建 Compose 后检查 0004_source_profiles 迁移。管理员登录后先启用 Synthetic catalog，再创建来源配置；确认离线预览不改变作品数，连续预览被 429 拒绝。未实现网络连通测试及定时任务。
+
+## v0.4.0
+保留 .env 与数据库卷，备份后重建 Compose；确认 migrate 完成 0005_collection_tasks，worker 为运行状态。使用独立测试数据库配置 Synthetic catalog 来源，提交后台导入并检查任务成功及作品数。重复执行会遵守来源间隔并跳过重复。停止 worker 时队列仍保存；重启后继续处理。不要向真实库导入不需要的合成数据。
