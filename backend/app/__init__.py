@@ -1,0 +1,1 @@
+"""JavArchive application."""
