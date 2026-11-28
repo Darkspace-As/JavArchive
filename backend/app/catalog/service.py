@@ -113,7 +113,7 @@ def set_archived(db, work_id, archived):
     return work
 
 
-def import_batch(db, rows):
+def import_batch(db, rows, *, commit=True):
     created = skipped = 0
     for row in rows:
         if find_identifier(db, row) is not None:
@@ -121,5 +121,6 @@ def import_batch(db, rows):
         else:
             put_work(db, row)
             created += 1
-    save_transaction(db)
+    if commit:
+        save_transaction(db)
     return {"created": created, "skipped": skipped}

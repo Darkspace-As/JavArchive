@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -e '.[dev]'
+      - run: pip install -e ../packages/plugin-sdk -e ../plugins/official/metadata-tools -e '.[dev]'
       - run: ruff check .
       - run: pytest -q
   frontend:

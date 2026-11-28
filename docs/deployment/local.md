@@ -17,3 +17,6 @@
 
 ## v0.2.0
 升级前备份；现有 .env 补充 ADMIN_USERNAME=admin 和独立 ADMIN_PASSWORD（至少 16 位，不得使用示例占位符）。保留原数据库密码。运行 docker compose up --build -d，确认 migrate 成功。浏览器登录；资料 API 需会话 Cookie。仅本机 HTTP，远程访问及 HTTPS 安全 Cookie 方案待后续验证。
+
+## v0.3.0
+沿用原 .env。Compose 后端构建上下文改为仓库根目录，以安装独立 SDK 和内置插件包。升级前备份，运行 docker compose up --build -d，检查 migrate 日志。登录后进入插件中心，用 Synthetic catalog 预览合成资料，确认计数不变；明确导入后再次导入应跳过。真实数据库请不要导入不需要的测试记录。CI 使用独立临时库验证。

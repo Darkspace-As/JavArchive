@@ -1,0 +1,62 @@
+"""Offline synthetic examples and local metadata transforms."""
+import unicodedata
+from typing import Literal
+
+from javarchive_sdk import Manifest, PluginResult, StrictModel, WorkDraft
+from pydantic import Field
+
+
+class Empty(StrictModel):
+    pass
+
+
+class SyntheticConfig(StrictModel):
+    count: int = Field(default=3, ge=1, le=50)
+    prefix: str = Field(default="demo", pattern=r"^[a-zA-Z0-9_-]{1,30}$")
+
+
+class Synthetic:
+    manifest = Manifest(id="javarchive.synthetic", name="Synthetic catalog", version="1.0.0",
+                        kind="provider", description="Offline fictional test records")
+    config_model = SyntheticConfig
+    input_model = Empty
+
+    def run(self, config, payload):
+        return PluginResult(works=[
+            WorkDraft(namespace="synthetic", identifier=f"{config.prefix}-{i:03d}",
+                      title=f"Synthetic catalog record {i}",
+                      source_reference="synthetic fixture")
+            for i in range(1, config.count + 1)
+        ])
+
+
+class Records(StrictModel):
+    works: list[WorkDraft] = Field(max_length=500)
+
+
+class JsonImporter:
+    manifest = Manifest(id="javarchive.json-importer", name="JSON importer", version="1.0.0",
+                        kind="importer", description="Validate supplied structured metadata")
+    config_model = Empty
+    input_model = Records
+
+    def run(self, config, payload):
+        return PluginResult(works=payload.works)
+
+
+class NormalizeConfig(StrictModel):
+    title_form: Literal["NFC", "NFKC"] = "NFC"
+
+
+class Normalizer:
+    manifest = Manifest(id="javarchive.normalizer", name="Metadata normalizer", version="1.0.0",
+                        kind="normalizer", description="Normalize whitespace and Unicode")
+    config_model = NormalizeConfig
+    input_model = Records
+
+    def run(self, config, payload):
+        return PluginResult(works=[
+            work.model_copy(update={"title": " ".join(
+                unicodedata.normalize(config.title_form, work.title).split()
+            )}) for work in payload.works
+        ])

@@ -1,5 +1,14 @@
-# 插件契约（草案，尚未实现）
+# 插件契约 v1
+SDK 版本 1，包 javarchive-plugin-sdk，Python entry point 组 javarchive.plugins。插件类无参构造，提供 Manifest、config_model、input_model 和 run(config,payload) -> PluginResult。Manifest 包含 id、name、version、sdk_version、kind、description、permissions，当前 kind 支持 importer、provider、normalizer，输出 WorkDraft 列表（最多 500 条），只支持基础资料字段。Exporter、通知、事件钩子和更多关联字段待后续 SDK 扩展。
 
-v0.3.0 提供独立 SDK 包及 Python entry point 注册组 javarchive.plugins。插件类型 importer、exporter、normalizer、provider、notification 等。清单含 id、version、sdk_version、类型、配置 schema、权限声明。插件仅返回经过 schema 验证的结构化数据；核心负责入库。
+发现：只扫描已安装且审核通过的发行包；内置默认批准，其他通过 TRUSTED_PLUGIN_DISTRIBUTIONS 环境变量显式允许并重启。重复 ID 或不兼容 SDK 拒绝加载，禁止网页安装未知代码。配置通过 Pydantic 严格验证，持久化启用标记和配置。插件默认停用。
 
-生命周期：发现、兼容检查、配置、启用、执行、停用。默认关闭外部插件。插件执行须记录任务 ID、版本、错误并限制超时。可信进程内插件拥有宿主权限，不得称为沙箱；不可信插件后续以无数据库凭据的独立低权限容器运行，受资源、文件和网络策略限制。示例仅使用合成资料。API 兼容规则与契约测试在 v0.3.0 冻结。
+执行：管理员发起 preview 或 import；预览不写作品表，明确导入重新运行插件，通过 WorkInput 校验后由核心入库；重复编号跳过，归档资料保留。运行历史记录模式、版本、开始结束时间、输出数量、创建跳过及脱敏错误。同步执行 15 秒超时；异常回滚资料写入。进程突然停止可能留下 running 日志，持久化队列和恢复在 v0.4.0 处理。
+
+插件运行进程不是沙箱，禁止加载未经审查的包，配置不存密钥。真实网络来源、调度、跨来源合并未实现。v1 不承诺跨版本的任意功能兼容，破坏性修改升级 SDK 主版本。
+
+## 开发
+参见 plugins/official/metadata-tools；创建独立 Python 包，依赖 javarchive-plugin-sdk>=1,<2，在 pyproject.toml 注册 [project.entry-points."javarchive.plugins"]，键与 Manifest.id 一致，值指向插件类。开发环境先安装 SDK，再安装插件和后端；容器部署通过审核后的构建配置安装。配置 schema 由 Pydantic 生成。不得从插件直接读写核心数据库。
+
+## API
+GET /api/v1/plugins；PUT /api/v1/plugins/{id}/config；POST /api/v1/plugins/{id}/run；GET /api/v1/plugins/{id}/runs。均需管理员会话。配置请求 {enabled,config}，运行请求 {mode,payload}。插件日志按页查询。当前 UI 仅支持配置、启停、预览、执行与日志。

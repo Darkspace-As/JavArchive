@@ -110,3 +110,27 @@ admin_sessions = sa.Table(
     sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
 )
 sa.Index("ix_admin_sessions_expiry", admin_sessions.c.expires_at)
+
+plugin_configs = sa.Table(
+    "plugin_configs", metadata,
+    sa.Column("plugin_id", sa.String(80), primary_key=True),
+    sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.false()),
+    sa.Column("config", sa.JSON(), nullable=False),
+    sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+)
+
+plugin_runs = sa.Table(
+    "plugin_runs", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("plugin_id", sa.String(80), nullable=False),
+    sa.Column("plugin_version", sa.String(32), nullable=False),
+    sa.Column("mode", sa.String(12), nullable=False),
+    sa.Column("status", sa.String(20), nullable=False),
+    sa.Column("produced", sa.Integer(), nullable=False, server_default="0"),
+    sa.Column("created", sa.Integer(), nullable=False, server_default="0"),
+    sa.Column("skipped", sa.Integer(), nullable=False, server_default="0"),
+    sa.Column("error", sa.String(160)),
+    sa.Column("started_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+    sa.Column("finished_at", sa.DateTime(timezone=True)),
+)
+sa.Index("ix_plugin_runs_plugin", plugin_runs.c.plugin_id, plugin_runs.c.started_at)

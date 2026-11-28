@@ -4,7 +4,7 @@
 
 JavArchive 是独立、自托管、可扩展的影片资料数据库与个人资料管理平台，不依赖本地媒体文件。
 
-**当前版本：v0.2.0（基础 Web 平台，待运行验收）**。包含管理员登录、资料浏览与编辑、编号和名称搜索、字典管理、统计、JSON/CSV 交换。主动采集及插件运行时仍待开发。
+**当前版本：v0.3.0（插件系统，待运行验收）**。已有登录、资料库、基础搜索、导入导出；新增独立插件 SDK、插件中心、配置、预览、导入及执行历史。自动在线采集、调度与多来源合并仍待开发。
 
 ## 技术栈
 
@@ -26,6 +26,10 @@ curl -f http://127.0.0.1:8080/api/v1/health
 
 停止：`docker compose down`（保留数据库卷）。
 
+## 插件
+
+登录后打开插件中心，选择内置 Synthetic catalog、JSON importer 或 Metadata normalizer，保存启用配置后预览或明确执行导入。合成测试资料非真实来源。停用插件不会删除已收录资料。
+
 ## 文档
 
 - [架构设计](docs/architecture/overview.md)
@@ -36,7 +40,7 @@ curl -f http://127.0.0.1:8080/api/v1/health
 - [部署与验证](docs/deployment/local.md)
 - [数据库设计](docs/database/catalog-v1.md)
 - [资料 API](docs/development/catalog-api.md)
-- [开发日志](docs/devlog/v0.2.0.md)
+- [开发日志](docs/devlog/v0.3.0.md)
 - [版本记录](CHANGELOG.md)
 
 本仓库当前为私人开发项目；暂不授予第三方代码再发布许可。所有接入资料须具备合法使用权。

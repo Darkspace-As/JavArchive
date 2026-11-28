@@ -15,7 +15,9 @@ services:
       retries: 20
     restart: unless-stopped
   migrate:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     command: ["alembic", "upgrade", "head"]
     environment: &db_env
       POSTGRES_HOST: db
@@ -26,7 +28,9 @@ services:
       db:
         condition: service_healthy
   api:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     environment:
       <<: *db_env
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}

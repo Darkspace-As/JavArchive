@@ -12,7 +12,7 @@ def call(path, data=None):
     body = json.dumps(data).encode() if data is not None else None
     request = urllib.request.Request(BASE + path, data=body,
                                      headers={"Content-Type": "application/json"})
-    with opener.open(request, timeout=10) as response:
+    with opener.open(request, timeout=25) as response:
         return json.load(response)
 
 
@@ -27,3 +27,18 @@ assert call("/export/json")["works"][0]["identifier"] == "ci-001"
 
 assert call('/stats')['works'] == 1
 assert call('/works?q=ci-001')[0]['identifier'] == 'ci-001'
+
+plugins = call('/plugins')
+assert any(p['manifest']['id'] == 'javarchive.synthetic' for p in plugins)
+def configure_plugin():
+    req = urllib.request.Request(BASE + '/plugins/javarchive.synthetic/config',
+        data=json.dumps({'enabled': True, 'config': {'count': 2}}).encode(),
+        method='PUT', headers={'Content-Type': 'application/json'})
+    with opener.open(req, timeout=25) as response:
+        return json.load(response)
+assert configure_plugin()['enabled']
+assert call('/plugins/javarchive.synthetic/run', {'mode': 'preview'})['produced'] == 2
+assert call('/stats')['works'] == 1
+assert call('/plugins/javarchive.synthetic/run', {'mode': 'import'})['created'] == 2
+assert call('/plugins/javarchive.synthetic/run', {'mode': 'import'})['skipped'] == 2
+assert call('/stats')['works'] == 3

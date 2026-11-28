@@ -6,13 +6,16 @@ from app.api.auth import router as auth_router
 from app.security.auth import require_admin
 from app.api.catalog import router as catalog_router
 from app.api.health import router
+from app.api.plugins import router as plugin_router
 
-app = FastAPI(title="JavArchive", version="0.2.0", docs_url="/api/docs",
+app = FastAPI(title="JavArchive", version="0.3.0", docs_url="/api/docs",
               redoc_url=None, openapi_url="/api/openapi.json")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 app.include_router(router, prefix="/api/v1", tags=["system"])
 app.include_router(auth_router, prefix="/api/v1", tags=["auth"])
 app.include_router(catalog_router, prefix="/api/v1", tags=["catalog"],
+                   dependencies=[Depends(require_admin)])
+app.include_router(plugin_router, prefix="/api/v1", tags=["plugins"],
                    dependencies=[Depends(require_admin)])
 
 
