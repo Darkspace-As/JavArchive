@@ -41,6 +41,7 @@ jobs:
       - run: docker compose up --build -d --wait --wait-timeout 180
       - run: curl --fail --retry 10 --retry-connrefused http://127.0.0.1:8080/api/v1/health
       - run: curl --fail http://127.0.0.1:8080/
+      - run: python scripts/ci/catalog_smoke.py
       - if: failure()
         run: docker compose logs
       - if: always()

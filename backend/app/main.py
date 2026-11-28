@@ -1,7 +1,24 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
+from app.api.catalog import router as catalog_router
 from app.api.health import router
 
-app = FastAPI(title="JavArchive", version="0.0.1", docs_url="/api/docs",
+app = FastAPI(title="JavArchive", version="0.1.0", docs_url="/api/docs",
               redoc_url=None, openapi_url="/api/openapi.json")
 app.include_router(router, prefix="/api/v1", tags=["system"])
+app.include_router(catalog_router, prefix="/api/v1", tags=["catalog"])
+
+
+@app.middleware("http")
+async def protect_local_writes(request: Request, call_next):
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        origin = request.headers.get("origin")
+        if origin and origin not in {"http://" + request.headers.get("host", ""),
+                                     "https://" + request.headers.get("host", "")}:
+            return JSONResponse({"detail": "Cross-origin write rejected"}, status_code=403)
+        if request.method in {"POST", "PUT", "PATCH"} and not request.url.path.endswith("/restore"):
+            media = request.headers.get("content-type", "").split(";")[0].strip().lower()
+            if media not in {"application/json", "text/csv"}:
+                return JSONResponse({"detail": "Unsupported content type"}, status_code=415)
+    return await call_next(request)

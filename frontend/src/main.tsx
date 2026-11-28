@@ -23,7 +23,7 @@ function App() {
   }, [attempt])
 
   return <main>
-    <header><span className="brand">JavArchive</span><span className="version">v0.0.1</span></header>
+    <header><span className="brand">JavArchive</span><span className="version">v0.1.0</span></header>
     <section className="intro">
       <p className="eyebrow">SYSTEM OVERVIEW / 工程初始化</p>
       <h1>你的独立资料空间</h1>
@@ -35,7 +35,7 @@ function App() {
       <div><span>后端版本</span><strong>{health?.version ?? '未知'}</strong></div>
     </section>
     <button onClick={() => setAttempt(x => x + 1)}>重新检查</button>
-    <footer>当前仅为初始化版本，资料库与插件功能将在后续版本交付。</footer>
+    <footer>核心资料管理 API 已加入，完整网页资料库与插件功能仍待后续版本。</footer>
   </main>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

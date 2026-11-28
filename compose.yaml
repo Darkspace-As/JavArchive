@@ -14,9 +14,10 @@ services:
       timeout: 3s
       retries: 20
     restart: unless-stopped
-  api:
+  migrate:
     build: ./backend
-    environment:
+    command: ["alembic", "upgrade", "head"]
+    environment: &db_env
       POSTGRES_HOST: db
       POSTGRES_DB: ${POSTGRES_DB:-javarchive}
       POSTGRES_USER: ${POSTGRES_USER:-javarchive}
@@ -24,6 +25,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  api:
+    build: ./backend
+    environment: *db_env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4)"]
       interval: 10s

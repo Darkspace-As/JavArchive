@@ -3,6 +3,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY pyproject.toml .
 COPY app ./app
+COPY alembic.ini .
+COPY migrations ./migrations
 RUN pip install --no-cache-dir . && useradd --create-home --uid 10001 appuser
 USER appuser
 EXPOSE 8000

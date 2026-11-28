@@ -4,7 +4,7 @@
 
 JavArchive 是独立、自托管、可扩展的影片资料数据库与个人资料管理平台，不依赖本地媒体文件。
 
-**当前版本：v0.0.1（工程初始化）**。本阶段仅提供基础运行环境、健康检查及前端状态页，不包含实际资料采集、搜索或完整插件运行时。
+**当前版本：v0.1.0（核心资料库，待运行验收）**。新增核心数据模型、迁移、资料 CRUD、去重、JSON/CSV 交换和历史记录。通过本机 `/api/docs` 使用；完整网页资料库、数据采集、插件运行时仍待开发。
 
 ## 技术栈
 
@@ -34,7 +34,9 @@ curl -f http://127.0.0.1:8080/api/v1/health
 - [插件接口设计](docs/plugins/contract.md)
 - [安全边界](docs/SECURITY.md)
 - [部署与验证](docs/deployment/local.md)
-- [开发日志](docs/devlog/v0.0.1.md)
+- [数据库设计](docs/database/catalog-v1.md)
+- [资料 API](docs/development/catalog-api.md)
+- [开发日志](docs/devlog/v0.1.0.md)
 - [版本记录](CHANGELOG.md)
 
 本仓库当前为私人开发项目；暂不授予第三方代码再发布许可。所有接入资料须具备合法使用权。

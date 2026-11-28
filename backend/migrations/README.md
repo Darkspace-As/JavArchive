@@ -1,3 +1,2 @@
 # 数据库迁移
-
-v0.0.1 不创建业务表。v0.1.0 初始化 Alembic 环境、声明式模型与首个版本迁移。禁止以 create_all 代替生产数据库迁移。
+在 backend 目录运行 alembic upgrade head。Compose 启动时先运行独立迁移服务。0001_catalog 建立核心目录表。禁止生产环境使用 create_all 或擅自降级；升级前备份。

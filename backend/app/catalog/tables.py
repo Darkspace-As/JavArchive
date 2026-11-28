@@ -1,0 +1,105 @@
+"""Catalog persistence schema; UUIDs are allocated by the service."""
+import sqlalchemy as sa
+
+metadata = sa.MetaData()
+
+people = sa.Table(
+    "people", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("name", sa.String(250), nullable=False),
+    sa.Column("name_key", sa.String(500), nullable=False, unique=True),
+    sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+)
+
+studios = sa.Table(
+    "studios", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("name", sa.String(250), nullable=False),
+    sa.Column("name_key", sa.String(500), nullable=False, unique=True),
+    sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+)
+
+publishers = sa.Table(
+    "publishers", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("name", sa.String(250), nullable=False),
+    sa.Column("name_key", sa.String(500), nullable=False, unique=True),
+    sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+)
+
+series = sa.Table(
+    "series", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("name", sa.String(250), nullable=False),
+    sa.Column("name_key", sa.String(500), nullable=False, unique=True),
+    sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+)
+
+tags = sa.Table(
+    "tags", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("name", sa.String(250), nullable=False),
+    sa.Column("name_key", sa.String(500), nullable=False, unique=True),
+    sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+)
+
+sources = sa.Table(
+    "sources", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("name", sa.String(250), nullable=False),
+    sa.Column("name_key", sa.String(500), nullable=False, unique=True),
+    sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+)
+
+works = sa.Table(
+    "works", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("title", sa.String(500), nullable=False),
+    sa.Column("release_date", sa.Date(), nullable=True),
+    sa.Column("duration_minutes", sa.Integer(), nullable=True),
+    sa.Column("description", sa.Text(), nullable=True),
+    sa.Column("studio_id", sa.Uuid(), sa.ForeignKey("studios.id", ondelete="RESTRICT")),
+    sa.Column("publisher_id", sa.Uuid(), sa.ForeignKey("publishers.id", ondelete="RESTRICT")),
+    sa.Column("series_id", sa.Uuid(), sa.ForeignKey("series.id", ondelete="RESTRICT")),
+    sa.Column("source_id", sa.Uuid(), sa.ForeignKey("sources.id", ondelete="RESTRICT")),
+    sa.Column("source_reference", sa.String(500)),
+    sa.Column("archived", sa.Boolean(), nullable=False, server_default=sa.false()),
+    sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+    sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+    sa.CheckConstraint("duration_minutes IS NULL OR duration_minutes > 0", name="ck_works_duration"),
+)
+
+work_identifiers = sa.Table(
+    "work_identifiers", metadata,
+    sa.Column("work_id", sa.Uuid(), sa.ForeignKey("works.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("namespace", sa.String(80), nullable=False),
+    sa.Column("value", sa.String(160), nullable=False),
+    sa.UniqueConstraint("namespace", "value", name="uq_work_identifier"),
+)
+
+work_people = sa.Table(
+    "work_people", metadata,
+    sa.Column("work_id", sa.Uuid(), sa.ForeignKey("works.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("entity_id", sa.Uuid(), sa.ForeignKey("people.id", ondelete="RESTRICT"), primary_key=True),
+)
+
+work_tags = sa.Table(
+    "work_tags", metadata,
+    sa.Column("work_id", sa.Uuid(), sa.ForeignKey("works.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("entity_id", sa.Uuid(), sa.ForeignKey("tags.id", ondelete="RESTRICT"), primary_key=True),
+)
+
+metadata_history = sa.Table(
+    "metadata_history", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("work_id", sa.Uuid(), sa.ForeignKey("works.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("action", sa.String(20), nullable=False),
+    sa.Column("snapshot", sa.JSON(), nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+)
+sa.Index("ix_works_release_date", works.c.release_date)
+sa.Index("ix_works_archived", works.c.archived)
+sa.Index("ix_history_work", metadata_history.c.work_id)
+sa.Index("ix_work_people_entity", work_people.c.entity_id)
+sa.Index("ix_work_tags_entity", work_tags.c.entity_id)
+REFERENCE_TABLES = {table.name: table for table in (people, studios, publishers, series, tags, sources)}
