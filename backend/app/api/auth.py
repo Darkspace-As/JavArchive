@@ -1,9 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.security import auth
+from app.security import audit, auth
+from app.security.policy import policy
 
 router = APIRouter(prefix="/auth")
 
@@ -20,10 +21,17 @@ class Identity(BaseModel):
 
 @router.post("/login", response_model=Identity)
 def login(body: Login, request: Request, response: Response, db: auth.DB):
-    username = auth.authenticate(body.username, body.password)
+    try:
+        username = auth.authenticate(body.username, body.password)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            audit.record(db, 'login_failed')
+            db.commit()
+        raise
+    audit.record(db, 'login_success')
     token = auth.issue_session(db, request.cookies.get(auth.COOKIE))
     response.set_cookie(auth.COOKIE, token, max_age=auth.TTL, httponly=True,
-                        samesite="strict", secure=False, path="/api/v1")
+                        samesite="strict", secure=policy.secure_cookie, path="/api/v1")
     return {"username": username}
 
 
@@ -34,7 +42,10 @@ def me(username: Annotated[str, Depends(auth.require_admin)]):
 
 @router.post("/logout", status_code=204)
 def logout(request: Request, db: auth.DB):
-    auth.revoke_session(db, request.cookies.get(auth.COOKIE))
+    token = request.cookies.get(auth.COOKIE)
+    if token and len(token) <= 128:
+        auth.revoke_session(db, token, log_logout=True)
     response = Response(status_code=204)
-    response.delete_cookie(auth.COOKIE, path="/api/v1", httponly=True, samesite="strict")
+    response.delete_cookie(auth.COOKIE, path="/api/v1", httponly=True, samesite="strict",
+                           secure=policy.secure_cookie)
     return response

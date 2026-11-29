@@ -31,3 +31,5 @@ v0.5.0 使用独立 catalog.search 查询层、PostgreSQL simple 全文 GIN、�
 v0.6.0 新增独立 personal 模块与表，不参与来源合并或插件数据模型。单管理员工作区使用作品 UUID 和关系外键保存个人资料，详见 personal.md。
 
 v0.7.0 前端增加响应式导航、PWA 静态离线提示与局部国际化，不变更数据库或业务 API。见 mobile-pwa.md。
+
+v0.8.0 新增 security_events 与 service_heartbeats。主机运维备份工具不经过 Web/API；恢复生成新数据库，不切换当前工作区。插件资源限制仍非沙箱。

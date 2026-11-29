@@ -4,7 +4,7 @@
 
 JavArchive 是独立、自托管、可扩展的影片资料数据库与个人资料管理平台，不依赖本地媒体文件。
 
-**当前版本：v0.7.0（移动端与界面优化，待运行验收）**。新增响应式工作区、移动底栏及更多菜单、PWA 安装支持、主题、部分中英日国际化及统一加载状态。真实在线来源尚未接入。
+**当前版本：v0.8.0（系统强化与安全，待运行验收）**。新增本地数据库备份、校验及独立恢复、安全事件、会话撤销、服务心跳、插件资源限制及私有 HTTPS 配置。真实在线来源尚未接入。
 
 ## 技术栈
 
@@ -54,6 +54,10 @@ curl -f http://127.0.0.1:8080/api/v1/health
 
 支持桌面侧栏、手机底部导航、主题及中英日语言偏好。语言覆盖导航、首页、登录、设置、公共状态和部分资料列表；复杂业务表单仍以中文为主。PWA 在 HTTPS 或 localhost 安全上下文下可安装；iPhone/iPad 使用 Safari 分享菜单添加到主屏幕。当前仍为本机部署，不自动开放局域网或公网访问。离线仅提示重新连接，不缓存私人资料或 API。
 
+## 备份与安全
+
+服务器执行 `python scripts/backup.py create` 创建数据库备份；`python scripts/backup.py verify <备份目录>` 校验；`restore-new` 仅还原至新数据库，不覆盖现有资料。可主动运行 `python scripts/backup.py loop --hours 24` 定期备份（需要持续运行的宿主进程）。网页系统安全中心查看会话、心跳及登录审计。默认仅本机访问，私有 HTTPS 配置见部署文档；禁止直接公开部署。
+
 ## 文档
 
 - [架构设计](docs/architecture/overview.md)
@@ -72,8 +76,10 @@ curl -f http://127.0.0.1:8080/api/v1/health
 - [检索架构](docs/architecture/search.md)
 - [个人资料架构](docs/architecture/personal.md)
 - [移动端与 PWA](docs/architecture/mobile-pwa.md)
+- [备份恢复](docs/deployment/backup.md)
+- [私有访问](docs/deployment/private-access.md)
 - [运行验收记录](docs/development/acceptance-v0.5.0.md)
-- [开发日志](docs/devlog/v0.7.0.md)
+- [开发日志](docs/devlog/v0.8.0.md)
 - [版本记录](CHANGELOG.md)
 
 本仓库当前为私人开发项目；暂不授予第三方代码再发布许可。所有接入资料须具备合法使用权。

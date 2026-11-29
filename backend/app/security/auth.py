@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.catalog.tables import admin_sessions
 from app.core.config import get_settings
 from app.database.session import session
+from app.security import audit
 
 COOKIE = "javarchive_session"
 TTL = 8 * 60 * 60
@@ -80,7 +81,9 @@ def require_admin(request: Request, db: DB):
     return credentials()[0]
 
 
-def revoke_session(db, token):
+def revoke_session(db, token, *, log_logout=False):
     if token and len(token) <= 128:
-        db.execute(admin_sessions.delete().where(admin_sessions.c.token_hash == digest(token)))
+        result = db.execute(admin_sessions.delete().where(admin_sessions.c.token_hash == digest(token)))
+        if log_logout and result.rowcount:
+            audit.record(db, 'logout')
         db.commit()

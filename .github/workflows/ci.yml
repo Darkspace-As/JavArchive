@@ -19,6 +19,7 @@ jobs:
       - run: pip install -e ../packages/plugin-sdk -e ../plugins/official/metadata-tools -e '.[dev]'
       - run: ruff check .
       - run: pytest -q
+      - run: PYTHONPATH=../scripts pytest -q ../scripts/tests
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -44,6 +45,7 @@ jobs:
       - run: curl --fail --retry 10 --retry-connrefused http://127.0.0.1:8080/api/v1/health
       - run: curl --fail http://127.0.0.1:8080/
       - run: python scripts/ci/catalog_smoke.py
+      - run: python scripts/ci/backup_smoke.py
       - if: failure()
         run: docker compose logs
       - if: always()

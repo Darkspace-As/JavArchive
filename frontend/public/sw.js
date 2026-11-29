@@ -1,5 +1,5 @@
 /* No private API, application HTML, or user data is cached. */
-const CACHE = 'javarchive-offline-v0.7.0'
+const CACHE = 'javarchive-offline-v0.8.0'
 const OFFLINE = '/offline.html'
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

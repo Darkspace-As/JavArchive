@@ -312,3 +312,18 @@ sa.Index("ix_personal_favorite", personal_records.c.favorite, personal_records.c
 sa.Index("ix_personal_watch", personal_records.c.watch_status, personal_records.c.updated_at)
 sa.Index("ix_personal_items_work", personal_collection_items.c.work_id)
 sa.Index("ix_personal_events_time", personal_events.c.created_at, personal_events.c.id)
+
+security_events = sa.Table(
+    "security_events", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("event", sa.String(32), nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+)
+
+service_heartbeats = sa.Table(
+    "service_heartbeats", metadata,
+    sa.Column("service", sa.String(24), primary_key=True),
+    sa.Column("seen_at", sa.DateTime(timezone=True), nullable=False),
+    sa.CheckConstraint("service IN ('worker','scheduler')", name="ck_heartbeat_service"),
+)
+sa.Index("ix_security_events_time", security_events.c.created_at, security_events.c.id)

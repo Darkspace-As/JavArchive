@@ -1,0 +1,31 @@
+import { useState } from 'react'
+import { api, errorText, query } from '../api'
+import { useData } from '../hooks'
+import { Page, Pager, State } from '../components'
+
+type Service={status:'recent'|'stale'|'unknown';last_seen:string|null;age_seconds:number|null}
+type Status={database:string;services:Record<string,Service>;tasks:Record<string,number>;active_sessions:number;secure_cookie:boolean;private_hosts_configured:boolean;plugin_boundary:string}
+type EventRow={id:string;event:string;created_at:string}
+const labels:Record<string,string>={login_success:'登录成功',login_failed:'登录失败',logout:'退出登录',sessions_revoked:'撤销全部会话'}
+const serviceLabels:Record<string,string>={recent:'近期有心跳',stale:'心跳超时',unknown:'暂无记录'}
+export function System(){
+  const [rev,refresh]=useState(0),[page,setPage]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('')
+  const state=useData<Status>('/system/status',rev)
+  const events=useData<EventRow[]>('/system/security-events'+query({limit:30,offset:page*30}),rev)
+  async function revoke(){
+    if(!window.confirm('撤销全部登录会话？包括当前设备，需要重新登录。'))return
+    setBusy(true);setError('')
+    try{await api('/system/revoke-sessions','POST',{});window.dispatchEvent(new Event('session-expired'))}
+    catch(e){setError(errorText(e))}finally{setBusy(false)}
+  }
+  return <Page title="系统安全中心" caption="运行心跳、安全配置和登录审计" action={<button onClick={()=>refresh(n=>n+1)}>刷新</button>}>
+    <State loading={state.loading} error={state.error}>{state.data&&<><div className="stats">
+      <div className="stat"><span>数据库</span><strong>{state.data.database==='connected'?'已连接':'异常'}</strong></div>
+      <div className="stat"><span>有效会话记录</span><strong>{state.data.active_sessions}</strong></div>
+      {Object.entries(state.data.services).map(([name,s])=><div className="stat" key={name}><span>{name}</span><strong>{serviceLabels[s.status]}</strong><small>{s.last_seen?new Date(s.last_seen).toLocaleString():'—'}</small></div>)}
+    </div><div className="panel"><h2>安全配置</h2><dl><dt>Secure Cookie</dt><dd>{state.data.secure_cookie?'已启用':'本机 HTTP 模式'}</dd><dt>私有域名</dt><dd>{state.data.private_hosts_configured?'已配置':'未配置'}</dd><dt>插件边界</dt><dd>可信进程执行，非安全沙箱</dd></dl><button disabled={busy} onClick={()=>void revoke()}>撤销全部会话</button>{error&&<p role="alert" className="error">{error}</p>}</div>
+    <div className="panel"><h2>任务状态统计</h2><div className="toolbar">{Object.entries(state.data.tasks).map(([k,v])=><span className="chip" key={k}>{k}: {v}</span>)}</div><small>心跳为最近循环时间，不代表任务成功或完整服务健康。</small></div></>}</State>
+    <div className="panel"><h2>备份与恢复</h2><p>备份在服务器命令行执行，不向浏览器暴露数据库文件或恢复接口。</p><pre>python scripts/backup.py create</pre><pre>python scripts/backup.py loop --hours 24</pre><p>恢复前核对校验值，只恢复到新数据库；详细步骤见仓库部署文档。</p></div>
+    <div className="panel"><h2>登录安全审计</h2><p>仅保存事件类别与时间，不记录密码、IP、令牌或笔记内容。</p><State loading={events.loading} error={events.error} empty={events.data?.length===0}>{events.data?.map(e=><div className="refrow" key={e.id}><strong>{labels[e.event]??e.event}</strong><small>{new Date(e.created_at).toLocaleString()}</small></div>)}</State><Pager page={page} size={30} count={events.data?.length??0} setPage={setPage}/></div>
+  </Page>
+}

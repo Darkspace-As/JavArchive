@@ -13,15 +13,16 @@ import { Tasks } from './pages/Tasks'
 import { Review } from './pages/Review'
 import { Quality } from './pages/Quality'
 import { Personal } from './pages/Personal'
+import { System } from './pages/System'
 import { LocaleProvider, initialLocale, readPreference, writePreference, useT } from './i18n'
 import type { Locale } from './i18n'
 import { initPwa, InstallPanel, ConnectionNotice } from './pwa'
 import './style.css'
 
-type View = 'home'|'works'|Kind|'data'|'plugins'|'collection'|'tasks'|'review'|'quality'|'personal'|'settings'
+type View = 'home'|'works'|Kind|'data'|'plugins'|'collection'|'tasks'|'review'|'quality'|'personal'|'system'|'settings'
 type Filter = {kind: Kind;id: string;name: string}
 const menu: [View,string][] = [['home','首页概览'],['works','作品资料库'],['personal','个人空间'],
-  ...Object.entries(kinds) as [Kind,string][],['data','数据中心'],['plugins','插件中心'],['collection','数据采集中心'],['tasks','后台任务中心'],['review','数据冲突审核'],['quality','数据质量中心'],['settings','系统设置']]
+  ...Object.entries(kinds) as [Kind,string][],['data','数据中心'],['plugins','插件中心'],['collection','数据采集中心'],['tasks','后台任务中心'],['review','数据冲突审核'],['quality','数据质量中心'],['system','系统安全中心'],['settings','系统设置']]
 function Login({onLogin}: {onLogin:(user:Identity)=>void}) {
   const t=useT()
   const [username,setName]=useState('admin');const [password,setPassword]=useState('')
@@ -40,7 +41,7 @@ function Home({navigate}:{navigate:(v:View)=>void}) {
   const stats=useData<Record<string,number>>('/stats')
   const personal=useData<{favorites:number;collections:number}>('/personal/summary')
   const quality=useData<{pending_conflicts:number}>('/quality/summary')
-  return <Page title="工作台" caption="JavArchive · v0.7.0">
+  return <Page title="工作台" caption="JavArchive · v0.8.0">
     <div className="dashboard-hero"><div><small>JavArchive / {t('工作区')}</small><h2>{t('开始管理')}</h2><p>{t('创建字典、录入作品，或从合法持有的结构化资料导入。')}</p></div>
       <div className="toolbar"><button className="primary" onClick={()=>navigate('works')}>{t('打开资料库')}</button><button onClick={()=>navigate('data')}>{t('数据导入')}</button></div></div>
     <h2>{t('资料库概览')}</h2><State loading={stats.loading} error={stats.error}>
@@ -52,7 +53,7 @@ function Home({navigate}:{navigate:(v:View)=>void}) {
       <button className="stat" onClick={()=>navigate('personal')}><span>{t('收藏夹')}</span><strong>{personal.data?.collections??'—'}</strong></button>
     </div></State>
     <h2>{t('管理工具')}</h2><State loading={quality.loading} error={quality.error}><div className="stats"><button className="stat" onClick={()=>navigate('review')}><span>{t('待审核冲突')}</span><strong>{quality.data?.pending_conflicts??'—'}</strong></button></div></State>
-    <div className="panel"><h2>{t('快速操作')}</h2><div className="toolbar">{(['collection','tasks','quality','settings'] as const).map(v=><button key={v} onClick={()=>navigate(v)}>{t(menu.find(m=>m[0]===v)![1])}</button>)}</div></div>
+    <div className="panel"><h2>{t('快速操作')}</h2><div className="toolbar">{(['collection','tasks','quality','system','settings'] as const).map(v=><button key={v} onClick={()=>navigate(v)}>{t(menu.find(m=>m[0]===v)![1])}</button>)}</div></div>
   </Page>
 }
 function Settings({theme,change,locale,setLocale}:{theme:string;change:(t:string)=>void;locale:Locale;setLocale:(v:Locale)=>void}) {
@@ -65,7 +66,7 @@ function Settings({theme,change,locale,setLocale}:{theme:string;change:(t:string
     <p>{t('当前为单管理员、本机部署版本；真实在线来源仍待接入。')}</p></div><InstallPanel/></Page>
 }
 const groups:[string,View[]][]=[['工作区',['home','works','personal']],['资料字典',['people','studios','publishers','series','tags','sources']],['管理工具',['data','plugins','collection','tasks','review','quality','settings']]]
-const symbols:Partial<Record<View,string>>={home:'⌂',works:'▤',personal:'☆',people:'◉',studios:'▥',publishers:'▧',series:'≡',tags:'◇',sources:'↗',data:'⇅',plugins:'⊞',collection:'◎',tasks:'◷',review:'✓',quality:'▦',settings:'⚙'}
+const symbols:Partial<Record<View,string>>={home:'⌂',works:'▤',personal:'☆',people:'◉',studios:'▥',publishers:'▧',series:'≡',tags:'◇',sources:'↗',data:'⇅',plugins:'⊞',collection:'◎',tasks:'◷',review:'✓',quality:'▦',system:'◈',settings:'⚙'}
 function Navigation({view,navigate}:{view:View;navigate:(v:View)=>void}){
   const t=useT()
   return <nav aria-label={t('主导航')} className="nav-groups">{groups.map(([label,ids])=><div className="nav-group" key={label}><h2>{t(label)}</h2>{ids.map(id=><button key={id} aria-current={view===id?'page':undefined} onClick={()=>navigate(id)}><span aria-hidden="true" className="nav-symbol">{symbols[id]}</span>{t(menu.find(m=>m[0]===id)![1])}</button>)}</div>)}</nav>
@@ -100,11 +101,11 @@ function Workspace({locale,setLocale}:{locale:Locale;setLocale:(v:Locale)=>void}
   if(!ready)return <div className="login"><p role="status">{t('检查登录状态…')}</p></div>
   if(!user)return <>{error&&<div className="notice">{error} <button onClick={()=>setRetry(n=>n+1)}>{t('重试')}</button></div>}<Login onLogin={u=>{setUser(u);setError('');setView('home')}}/></>
   const logout=async()=>{try{await api('/auth/logout','POST');setUser(null);setView('home');setFilter(undefined);setError('')}catch(e){setError(errorText(e))}}
-  return <div className="shell"><a className="skip-link" href="#main-content">{t('跳转至内容')}</a><aside className="desktop-sidebar"><div className="brand">JavArchive <small>0.7.0</small></div><Navigation view={view} navigate={navigate}/>
+  return <div className="shell"><a className="skip-link" href="#main-content">{t('跳转至内容')}</a><aside className="desktop-sidebar"><div className="brand">JavArchive <small>0.8.0</small></div><Navigation view={view} navigate={navigate}/>
     <div className="account"><span>{user.username}</span><button onClick={()=>void logout()}>{t('退出')}</button></div></aside>
     <MobileNav view={view} navigate={navigate} logout={()=>void logout()} username={user.username}/>
     <main id="main-content" tabIndex={-1}><ConnectionNotice/>{error&&<p className="error">{error}</p>}{view==='home'?<Home navigate={navigate}/>:view==='works'?<Library key={filter?.id??'all'} filter={filter} clearFilter={()=>setFilter(undefined)}/>:
-      view==='data'?<DataCenter/>:view==='plugins'?<Plugins/>:view==='collection'?<SourceProfiles/>:view==='tasks'?<Tasks/>:view==='review'?<Review/>:view==='quality'?<Quality/>:view==='personal'?<Personal related={related}/>:view==='settings'?<Settings theme={theme} change={setTheme} locale={locale} setLocale={setLocale}/>:<References key={view} kind={view} related={related}/>}</main></div>
+      view==='data'?<DataCenter/>:view==='plugins'?<Plugins/>:view==='collection'?<SourceProfiles/>:view==='tasks'?<Tasks/>:view==='review'?<Review/>:view==='quality'?<Quality/>:view==='personal'?<Personal related={related}/>:view==='system'?<System/>:view==='settings'?<Settings theme={theme} change={setTheme} locale={locale} setLocale={setLocale}/>:<References key={view} kind={view} related={related}/>}</main></div>
 }
 function App(){
   const [locale,setLocale]=useState<Locale>(initialLocale)

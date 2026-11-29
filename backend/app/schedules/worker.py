@@ -6,6 +6,7 @@ import time
 from sqlalchemy.orm import Session
 
 from app.database.session import get_engine
+from app.system.monitor import pulse
 from app.schedules.service import dispatch_due
 
 stopping = False
@@ -23,6 +24,7 @@ def main():
     while not stopping:
         try:
             with Session(get_engine()) as db:
+                pulse(db, 'scheduler')
                 dispatch_due(db)
         except Exception:
             logging.warning("Scheduler iteration failed")

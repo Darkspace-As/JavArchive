@@ -54,3 +54,22 @@ def test_limit_and_origin(client):
     for _ in range(8):
         assert client.post("/api/v1/auth/login", json=data).status_code == 401
     assert client.post("/api/v1/auth/login", json=data).status_code == 429
+
+
+def test_security_audit_and_revoke(client):
+    root = "/api/v1/system"
+    assert client.get(root + "/status").status_code == 401
+    assert client.post("/api/v1/auth/login", json={
+        "username": "admin", "password": "wrong"
+    }).status_code == 401
+    assert client.post("/api/v1/auth/login", json={
+        "username": "admin", "password": "test-password-long-enough"
+    }).status_code == 200
+    status = client.get(root + "/status").json()
+    assert status["active_sessions"] == 1
+    assert status["services"]["worker"]["status"] == "unknown"
+    events = client.get(root + "/security-events").json()
+    assert {e["event"] for e in events} == {"login_success", "login_failed"}
+    assert "test-password" not in str(events)
+    assert client.post(root + "/revoke-sessions").status_code == 204
+    assert client.get("/api/v1/auth/me").status_code == 401

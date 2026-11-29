@@ -6,6 +6,7 @@ import time
 from sqlalchemy.orm import Session
 
 from app.database.session import get_engine
+from app.system.monitor import pulse
 from app.tasks.service import claim, execute_claim
 
 log = logging.getLogger("javarchive.worker")
@@ -24,6 +25,7 @@ def main():
     while not stopping:
         try:
             with Session(get_engine()) as db:
+                pulse(db, 'worker')
                 claimed = claim(db)
                 if claimed:
                     execute_claim(db, *claimed)

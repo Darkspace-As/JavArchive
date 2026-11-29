@@ -2,6 +2,8 @@
 import json
 import os
 import subprocess
+import signal
+import tempfile
 import sys
 from uuid import uuid4
 
@@ -70,11 +72,32 @@ def execute(plugin_id, config, payload):
     # No credential environment variables passed. This is NOT a security sandbox.
     env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TRUSTED_PLUGIN_DISTRIBUTIONS")
            if k in os.environ}
-    result = subprocess.run([sys.executable, "-m", "app.plugins.runner"], input=raw,
-                            text=True, capture_output=True, timeout=15, env=env, check=True)
-    if len(result.stdout.encode()) > 2_000_000:
-        raise ValueError("Plugin output exceeds size limit")
-    return PluginResult.model_validate_json(result.stdout)
+    # Regular files allow the runner's RLIMIT_FSIZE to bound stdout during execution.
+    # Linux deployment only; approved code is still trusted, not sandboxed.
+    if os.name != "posix":
+        raise ValueError("Plugin execution requires a POSIX host")
+    command = [sys.executable, "-m", "app.plugins.runner"]
+    with tempfile.TemporaryFile() as stdin, tempfile.TemporaryFile() as stdout:
+        stdin.write(raw.encode())
+        stdin.seek(0)
+        with subprocess.Popen(command, stdin=stdin, stdout=stdout, stderr=subprocess.DEVNULL,
+                              env=env, start_new_session=True) as process:
+            try:
+                code = process.wait(timeout=15)
+            finally:
+                # Terminate residual children in the dedicated process group.
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+            if code:
+                raise subprocess.CalledProcessError(code, command)
+        stdout.seek(0)
+        result = stdout.read(2_000_001)
+        if len(result) > 2_000_000:
+            raise ValueError("Plugin output exceeds size limit")
+        return PluginResult.model_validate_json(result)
 
 
 def finish(db, run_id, status, **values):

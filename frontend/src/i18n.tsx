@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { ReactNode } from 'react'
 export type Locale='zh-CN'|'en'|'ja'
 const translations:Record<string,[string,string]>={
+  "系统安全中心": ["System security", "システムセキュリティ"],
   "首页概览": [
     "Overview",
     "概要"
