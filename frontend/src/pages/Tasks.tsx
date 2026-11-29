@@ -5,7 +5,7 @@ import { Page, Pager, State } from '../components'
 
 type Task = {id:string;source_id:string;source_name:string;identifier:string|null;
   trigger:'manual'|'scheduled';status:'pending'|'running'|'succeeded'|'failed';attempts:number;available_at:string;
-  produced:number;created:number;skipped:number;error:string|null;created_at:string;
+  produced:number;created:number;updated:number;conflicts:number;skipped:number;error:string|null;created_at:string;
   started_at:string|null;finished_at:string|null}
 const labels = {pending:'排队中',running:'执行中',succeeded:'已完成',failed:'失败'}
 export function Tasks() {
@@ -18,7 +18,7 @@ export function Tasks() {
     <div className="toolbar"><label>状态 <select value={status} onChange={e=>{setStatus(e.target.value);setPage(0);setSelected(null)}}><option value="">全部</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>
     <State loading={data.loading&&!data.data} error={data.error} empty={data.data?.length===0}>
       {data.data?.map(t=><div className="panel" key={t.id}><div className="toolbar"><strong>{t.source_name}</strong><span className="chip">{labels[t.status]}</span><small>{t.trigger==='scheduled'?'定时触发':'手动触发'}</small><button onClick={()=>setSelected(selected===t.id?null:t.id)}>{selected===t.id?'收起':'详情'}</button></div>
-      <p>输出 {t.produced} · 新增 {t.created} · 跳过 {t.skipped} · 领取次数 {t.attempts}</p>
+      <p>输出 {t.produced} · 新增 {t.created} · 更新 {t.updated} · 新冲突 {t.conflicts} · 跳过 {t.skipped} · 领取次数 {t.attempts}</p>
       <small>提交：{new Date(t.created_at).toLocaleString()}{t.status==='pending'?' · 最早运行 '+new Date(t.available_at).toLocaleString():''}</small>
       {t.error&&<p className="error" role="alert">{t.error}</p>}
       {selected===t.id&&<dl><dt>任务 ID</dt><dd className="mono">{t.id}</dd><dt>指定编号</dt><dd>{t.identifier??'—'}</dd><dt>开始</dt><dd>{t.started_at?new Date(t.started_at).toLocaleString():'—'}</dd><dt>结束</dt><dd>{t.finished_at?new Date(t.finished_at).toLocaleString():'—'}</dd></dl>}</div>)}

@@ -10,8 +10,9 @@ from app.api.plugins import router as plugin_router
 from app.api.source_profiles import router as source_router
 from app.api.tasks import router as task_router
 from app.api.schedules import router as schedule_router
+from app.api.merge import router as merge_router
 
-app = FastAPI(title="JavArchive", version="0.4.1", docs_url="/api/docs",
+app = FastAPI(title="JavArchive", version="0.4.2", docs_url="/api/docs",
               redoc_url=None, openapi_url="/api/openapi.json")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 app.include_router(router, prefix="/api/v1", tags=["system"])
@@ -25,6 +26,8 @@ app.include_router(source_router, prefix="/api/v1", tags=["source-profiles"],
 app.include_router(task_router, prefix="/api/v1", tags=["tasks"],
                    dependencies=[Depends(require_admin)])
 app.include_router(schedule_router, prefix="/api/v1", tags=["schedules"],
+                   dependencies=[Depends(require_admin)])
+app.include_router(merge_router, prefix="/api/v1", tags=["merge"],
                    dependencies=[Depends(require_admin)])
 
 

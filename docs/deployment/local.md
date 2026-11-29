@@ -29,3 +29,6 @@
 
 ## v0.4.1
 备份后重建 Compose；检查 0006_schedules 迁移、worker 和 scheduler 容器。独立测试库中新建增量 Synthetic 来源，count=5、batch_size=2；启用 60 秒计划，确认首批 2 条、游标 2，下一批新增 2 条、游标 4。关闭计划不撤销已入队任务。不得对真实库运行合成测试。
+
+## v0.4.2
+备份后重建 Compose，确认 0007_metadata_merge 迁移。测试数据库使用两个 Synthetic 来源、相同 prefix、不同 title_prefix 与 fixture_description。默认仅补全，优先级模式可更新未锁定字段。手工编辑后应锁定，后续差异进入审核。接受过期建议应返回 409。真实库不要使用测试资料。

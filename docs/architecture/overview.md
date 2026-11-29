@@ -21,3 +21,5 @@ v0.3.1 增加 sources 服务模块与 source_profiles 表；与现有 sources �
 v0.4.0 增加 collection_tasks 持久化队列、独立 Worker、来源锁与事务导入，见 task-engine.md。仅离线来源，不含在线抓取。
 
 v0.4.1 加入独立 Scheduler，数据库保存固定间隔计划；调度事务只创建任务，Worker 完成入库和游标更新。参见 scheduler.md。
+
+v0.4.2 新增字段级来源、锁定和合并冲突；后台入库通过合并服务，事务同时保存资料、来源、冲突、任务状态和游标。参见 metadata-merge.md。

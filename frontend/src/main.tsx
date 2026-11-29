@@ -10,12 +10,13 @@ import { DataCenter } from './pages/DataCenter'
 import { Plugins } from './pages/Plugins'
 import { SourceProfiles } from './pages/SourceProfiles'
 import { Tasks } from './pages/Tasks'
+import { Review } from './pages/Review'
 import './style.css'
 
-type View = 'home'|'works'|Kind|'data'|'plugins'|'collection'|'tasks'|'settings'
+type View = 'home'|'works'|Kind|'data'|'plugins'|'collection'|'tasks'|'review'|'settings'
 type Filter = {kind: Kind;id: string;name: string}
 const menu: [View,string][] = [['home','首页概览'],['works','作品资料库'],
-  ...Object.entries(kinds) as [Kind,string][],['data','数据中心'],['plugins','插件中心'],['collection','数据采集中心'],['tasks','后台任务中心'],['settings','系统设置']]
+  ...Object.entries(kinds) as [Kind,string][],['data','数据中心'],['plugins','插件中心'],['collection','数据采集中心'],['tasks','后台任务中心'],['review','数据冲突审核'],['settings','系统设置']]
 function Login({onLogin}: {onLogin:(user:Identity)=>void}) {
   const [username,setName]=useState('admin');const [password,setPassword]=useState('')
   const [busy,setBusy]=useState(false);const [error,setError]=useState('')
@@ -30,7 +31,7 @@ function Login({onLogin}: {onLogin:(user:Identity)=>void}) {
 }
 function Home({navigate}:{navigate:(v:View)=>void}) {
   const stats=useData<Record<string,number>>('/stats')
-  return <Page title="工作台" caption="真实数据库概览 · JavArchive v0.4.1">
+  return <Page title="工作台" caption="真实数据库概览 · JavArchive v0.4.2">
     <State loading={stats.loading} error={stats.error}>
       <div className="stats">{([['works','作品资料'],['people','人员'],['studios','制作商'],['tags','标签'],['archived','归档作品']] as const).map(([key,label])=>
         <button className="stat" key={key} onClick={()=>navigate(key==='archived'?'works':key)}><span>{label}</span><strong>{stats.data?.[key]??'—'}</strong></button>)}</div>
@@ -61,10 +62,10 @@ function App() {
   const related=(kind:Kind,ref:Ref)=>{setFilter({kind,id:ref.id,name:ref.name});setView('works')}
   if(!ready)return <div className="login"><p role="status">检查登录状态…</p></div>
   if(!user)return <>{error&&<div className="notice">{error} <button onClick={()=>setRetry(n=>n+1)}>重试</button></div>}<Login onLogin={u=>{setUser(u);setError('');setView('home')}}/></>
-  return <div className="shell"><aside><div className="brand">JavArchive <small>0.4.1</small></div><nav aria-label="主导航">
+  return <div className="shell"><aside><div className="brand">JavArchive <small>0.4.2</small></div><nav aria-label="主导航">
     {menu.map(([id,label])=><button key={id} aria-current={view===id?'page':undefined} onClick={()=>navigate(id)}>{label}</button>)}</nav>
     <div className="account"><span>{user.username}</span><button onClick={async()=>{try{await api('/auth/logout','POST');setUser(null);setView('home');setFilter(undefined);setError('')}catch(e){setError(errorText(e))}}}>退出</button></div></aside>
     <main>{error&&<p className="error">{error}</p>}{view==='home'?<Home navigate={navigate}/>:view==='works'?<Library key={filter?.id??'all'} filter={filter} clearFilter={()=>setFilter(undefined)}/>:
-      view==='data'?<DataCenter/>:view==='plugins'?<Plugins/>:view==='collection'?<SourceProfiles/>:view==='tasks'?<Tasks/>:view==='settings'?<Settings theme={theme} change={setTheme}/>:<References key={view} kind={view} related={related}/>}</main></div>
+      view==='data'?<DataCenter/>:view==='plugins'?<Plugins/>:view==='collection'?<SourceProfiles/>:view==='tasks'?<Tasks/>:view==='review'?<Review/>:view==='settings'?<Settings theme={theme} change={setTheme}/>:<References key={view} kind={view} related={related}/>}</main></div>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App/></StrictMode>)

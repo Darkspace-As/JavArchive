@@ -151,6 +151,8 @@ source_profiles = sa.Table(
     sa.Column("last_collection_at", sa.DateTime(timezone=True)),
     sa.Column("sync_cursor", sa.String(500)),
     sa.Column("sync_key", sa.String(64)),
+    sa.Column("priority", sa.Integer(), nullable=False, server_default="50"),
+    sa.Column("merge_policy", sa.String(20), nullable=False, server_default="fill_only"),
     sa.Column("last_status", sa.String(20)),
     sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
     sa.CheckConstraint("min_interval_seconds >= 15 AND min_interval_seconds <= 86400",
@@ -163,6 +165,8 @@ collection_tasks = sa.Table(
     sa.Column("source_id", sa.Uuid(), sa.ForeignKey("source_profiles.id", ondelete="RESTRICT"), nullable=False),
     sa.Column("identifier", sa.String(160)),
     sa.Column("profile_hash", sa.String(64), nullable=False),
+    sa.Column("updated", sa.Integer(), nullable=False, server_default="0"),
+    sa.Column("conflicts", sa.Integer(), nullable=False, server_default="0"),
     sa.Column("trigger", sa.String(12), nullable=False, server_default="manual"),
     sa.Column("status", sa.String(20), nullable=False),
     sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
@@ -192,3 +196,34 @@ collection_schedules = sa.Table(
     sa.CheckConstraint("interval_seconds BETWEEN 60 AND 604800", name="ck_schedule_interval"),
 )
 sa.Index("ix_schedules_due", collection_schedules.c.enabled, collection_schedules.c.next_run_at)
+
+field_provenance = sa.Table(
+    "field_provenance", metadata,
+    sa.Column("work_id", sa.Uuid(), sa.ForeignKey("works.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("field", sa.String(32), primary_key=True),
+    sa.Column("origin", sa.String(16), nullable=False),
+    sa.Column("source_profile_id", sa.Uuid(), sa.ForeignKey("source_profiles.id", ondelete="RESTRICT")),
+    sa.Column("task_id", sa.Uuid(), sa.ForeignKey("collection_tasks.id", ondelete="RESTRICT")),
+    sa.Column("priority", sa.Integer()),
+    sa.Column("locked", sa.Boolean(), nullable=False),
+    sa.Column("revision", sa.Uuid(), nullable=False),
+    sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+)
+
+merge_conflicts = sa.Table(
+    "merge_conflicts", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("work_id", sa.Uuid(), sa.ForeignKey("works.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("field", sa.String(32), nullable=False),
+    sa.Column("source_profile_id", sa.Uuid(), sa.ForeignKey("source_profiles.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("task_id", sa.Uuid(), sa.ForeignKey("collection_tasks.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("current_value", sa.JSON(), nullable=True),
+    sa.Column("proposed_value", sa.JSON(), nullable=False),
+    sa.Column("base_token", sa.String(64), nullable=False),
+    sa.Column("fingerprint", sa.String(64), nullable=False, unique=True),
+    sa.Column("reason", sa.String(32), nullable=False),
+    sa.Column("status", sa.String(16), nullable=False, server_default="pending"),
+    sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+    sa.Column("resolved_at", sa.DateTime(timezone=True)),
+)
+sa.Index("ix_merge_conflicts_status", merge_conflicts.c.status, merge_conflicts.c.created_at)

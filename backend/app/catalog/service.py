@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
 from app.catalog import tables as t
+from app.catalog.provenance import mark_manual
 from app.catalog.schemas import WorkOutput
 
 
@@ -52,7 +53,8 @@ def record_history(db, work, action):
     ))
 
 
-def put_work(db, data, work_id=None):
+def put_work(db, data, work_id=None, *, track_manual=True):
+    current = None
     creating = work_id is None
     match = find_identifier(db, data)
     if match is not None and (creating or match != work_id):
@@ -94,6 +96,8 @@ def put_work(db, data, work_id=None):
                     {"work_id": work_id, "entity_id": entity_id} for entity_id in ids
                 ])
         work = get_work(db, work_id)
+        if track_manual:
+            mark_manual(db, work, current)
         record_history(db, work, "create" if creating else "update")
         return work
     except IntegrityError as exc:

@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from javarchive_sdk import ProviderRequest
 from pydantic import ValidationError
 
-from app.catalog import service as catalog
+from app.catalog.merge import merge_batch
 from app.catalog.schemas import WorkInput
 from app.catalog.tables import collection_tasks as tasks
 from app.catalog.tables import source_profiles, plugin_configs
@@ -35,7 +35,7 @@ def utc(value=None):
 def profile_hash(row):
     values = {k: row[k] for k in ("plugin_id", "mode", "fields", "config",
                                   "enabled", "authorized", "authorization_note",
-                                  "min_interval_seconds")}
+                                  "min_interval_seconds", "priority", "merge_policy")}
     return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
 
 
@@ -171,7 +171,7 @@ def execute_claim(db, task_id, token):
             if result.next_cursor is None or (records and result.next_cursor == previous):
                 raise ValueError("Incremental provider returned invalid cursor")
             values.update(sync_cursor=result.next_cursor, sync_key=identity(row, plugin))
-        stats = catalog.import_batch(db, records, commit=False)
+        stats = merge_batch(db, records, row, task_id)
         db.execute(source_profiles.update().where(
             source_profiles.c.id == row["id"]).values(**values))
         db.execute(tasks.update().where(tasks.c.id == task_id).values(

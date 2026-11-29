@@ -25,6 +25,8 @@ class TaskOutput(StrictModel):
     produced: int
     created: int
     skipped: int
+    updated: int
+    conflicts: int
     error: str | None
     created_at: datetime
     started_at: datetime | None

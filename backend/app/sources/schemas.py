@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from javarchive_sdk import CollectionMode, OptionalField, StrictModel
@@ -14,6 +15,8 @@ class SourceInput(StrictModel):
     mode: CollectionMode = "full"
     fields: list[OptionalField] = Field(default_factory=list, max_length=4)
     config: dict = Field(default_factory=dict)
+    priority: int = Field(default=50, ge=0, le=100)
+    merge_policy: Literal['fill_only', 'priority'] = 'fill_only'
     min_interval_seconds: int = Field(default=60, ge=15, le=86400)
 
     @model_validator(mode="after")

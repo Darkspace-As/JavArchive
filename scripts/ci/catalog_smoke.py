@@ -105,3 +105,25 @@ for _ in range(45):
 assert state['status'] == 'succeeded', state
 assert call('/source-profiles/' + source3['id'])['sync_cursor'] == '4'
 assert call('/stats')['works'] == 9
+
+merge_source = call('/source-profiles', {
+    'name': 'CI merge profile', 'plugin_id': 'javarchive.synthetic',
+    'enabled': True, 'authorized': True, 'authorization_note': 'Synthetic test',
+    'config': {'count': 2, 'prefix': 'worker-ci', 'title_prefix': 'Alternative',
+               'fixture_description': 'CI metadata supplement'},
+    'fields': ['description']
+})
+job = call('/tasks', {'source_id': merge_source['id']})
+for _ in range(40):
+    state = call('/tasks/' + job['id'])
+    if state['status'] in ('succeeded', 'failed'):
+        break
+    time.sleep(1)
+assert state['status'] == 'succeeded', state
+assert state['updated'] == 2 and state['conflicts'] == 2
+assert call('/stats')['works'] == 9
+assert len(call('/merge-conflicts')) == 2
+w = call('/works?q=worker-ci-001')[0]
+assert w['description'] == 'CI metadata supplement'
+assert any(p['field'] == 'description' and p['source_profile_id'] == merge_source['id']
+           for p in call('/works/' + w['id'] + '/provenance'))

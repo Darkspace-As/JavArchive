@@ -5,12 +5,12 @@ import { Page, Pager, State } from '../components'
 import { SchedulePanel } from './SchedulePanel'
 
 type Provider = {manifest:{id:string;name:string;version:string};capabilities:{modes:string[];fields:string[];offline:boolean};config_schema:Record<string,unknown>}
-type ProfileInput = {name:string;plugin_id:string;enabled:boolean;authorized:boolean;authorization_note:string;mode:string;fields:string[];config:Record<string,unknown>;min_interval_seconds:number}
+type ProfileInput = {name:string;plugin_id:string;enabled:boolean;authorized:boolean;authorization_note:string;mode:string;fields:string[];config:Record<string,unknown>;min_interval_seconds:number;priority:number;merge_policy:'fill_only'|'priority'}
 type Profile = ProfileInput & {id:string;last_preview_at:string|null;last_collection_at:string|null;sync_cursor:string|null;last_status:string|null;created_at:string}
 type Result = {produced:number;works:Record<string,unknown>[];offline:boolean}
 const modeNames:Record<string,string>={full:'全量样本',lookup:'指定编号',incremental:'增量',repair:'补全'}
 const fieldNames:Record<string,string>={release_date:'发行日期',duration_minutes:'时长',description:'说明',source_reference:'来源记录'}
-const blank:ProfileInput={name:'',plugin_id:'',enabled:false,authorized:false,authorization_note:'',mode:'full',fields:[],config:{},min_interval_seconds:60}
+const blank:ProfileInput={name:'',plugin_id:'',enabled:false,authorized:false,authorization_note:'',mode:'full',fields:[],config:{},min_interval_seconds:60,priority:50,merge_policy:'fill_only'}
 
 export function SourceProfiles() {
   const [page,setPage]=useState(0), [revision,refresh]=useState(0)
@@ -36,7 +36,7 @@ function Editor({providers,initial,close}:{providers:Provider[];initial?:Profile
   const [form,setForm]=useState<ProfileInput>(initial?{
     name:initial.name,plugin_id:initial.plugin_id,enabled:initial.enabled,authorized:initial.authorized,
     authorization_note:initial.authorization_note,mode:initial.mode,fields:initial.fields,config:initial.config,
-    min_interval_seconds:initial.min_interval_seconds
+    min_interval_seconds:initial.min_interval_seconds,priority:initial.priority,merge_policy:initial.merge_policy
   }:{...blank,plugin_id:providers[0]?.manifest.id??'',mode:providers[0]?.capabilities.modes[0]??'full'})
   const [config,setConfig]=useState(JSON.stringify(form.config,null,2))
   const [identifier,setIdentifier]=useState('')
@@ -82,6 +82,9 @@ function Editor({providers,initial,close}:{providers:Provider[];initial?:Profile
       <label>采集模式<select value={form.mode} onChange={e=>change({mode:e.target.value})}>{provider?.capabilities.modes.map(m=><option key={m} value={m}>{modeNames[m]??m}</option>)}</select></label>
       <fieldset><legend>字段选择</legend><p>编号、命名空间和名称必选；其他字段按插件支持范围配置。</p>
       {provider?.capabilities.fields.map(field=><label key={field} className="inline"><input type="checkbox" checked={form.fields.includes(field)} onChange={e=>change({fields:e.target.checked?[...form.fields,field]:form.fields.filter(x=>x!==field)})}/>{fieldNames[field]??field}</label>)}</fieldset>
+      <label>来源优先级（0–100，越大越高）<input type="number" min={0} max={100} step={1} required value={form.priority} onChange={e=>change({priority:Number(e.target.value)})}/></label>
+      <label>合并策略<select value={form.merge_policy} onChange={e=>change({merge_policy:e.target.value as ProfileInput['merge_policy']})}><option value="fill_only">仅补全（推荐）</option><option value="priority">按优先级更新</option></select></label>
+      <small>两种策略均保护锁定字段；优先级按字段上次写入时记录的值比较，不自动回溯更新。</small>
       <label>来源最小执行间隔（秒）<input type="number" min={15} max={86400} required value={form.min_interval_seconds} onChange={e=>change({min_interval_seconds:Number(e.target.value)})}/></label>
       <label>插件参数 JSON（不要填写密钥）<textarea value={config} onChange={e=>{setConfig(e.target.value);setDirty(true);setResult(null)}}/></label>
       {provider&&<details><summary>参数规范</summary><pre>{JSON.stringify(provider.config_schema,null,2)}</pre></details>}

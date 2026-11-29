@@ -3,6 +3,7 @@ import { api, errorText, kinds, query } from '../api'
 import type { History, Kind, Ref, Work, WorkInput } from '../api'
 import { useData } from '../hooks'
 import { Page, Pager, State } from '../components'
+import { ProvenancePanel } from './Review'
 
 const emptyWork: WorkInput = {
   namespace: '', identifier: '', title: '', release_date: null, duration_minutes: null,
@@ -69,6 +70,7 @@ function WorkDetail({id, back, changed}: {id: string; back: () => void; changed:
           <dt>人员</dt><dd>{w.people_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="people" id={rid}/></span>)}</dd>
           <dt>分类</dt><dd>{w.tag_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="tags" id={rid}/></span>)}</dd>
           <dt>来源记录</dt><dd>{w.source_reference || '—'}</dd></dl></div>
+        <ProvenancePanel workId={id} archived={w.archived}/>
         <h2>修改历史</h2><State loading={history.loading} error={history.error} empty={history.data?.length===0}>
           {history.data?.map(item => <details className="panel" key={item.id}><summary>{item.action} · {new Date(item.created_at).toLocaleString()}</summary>
             <pre>{JSON.stringify(item.snapshot,null,2)}</pre></details>)}</State>

@@ -10,3 +10,6 @@ API（管理员会话）：POST /api/v1/tasks {source_id, identifier?} 返回 20
 
 ## v0.4.1
 支持 incremental、manual/scheduled 触发类型和独立 Scheduler。有效游标绑定来源配置与插件版本，成功入库时与任务状态一起提交；失败回滚后保留原游标。定时触发见 scheduler.md。
+
+## v0.4.2
+Worker 改用字段级 merge_batch；created/updated/skipped 为记录计数，conflicts 为新建冲突字段数。冲突与资料、任务成功、游标同事务提交，未处理冲突不阻止其他字段补全。普通 JSON/CSV 及插件中心直接导入仍保持跳过重复策略。
