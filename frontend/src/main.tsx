@@ -17,12 +17,14 @@ import { System } from './pages/System'
 import { LocaleProvider, initialLocale, readPreference, writePreference, useT } from './i18n'
 import type { Locale } from './i18n'
 import { initPwa, InstallPanel, ConnectionNotice } from './pwa'
+import { readView, writeView } from './navigation'
 import './style.css'
 
 type View = 'home'|'works'|Kind|'data'|'plugins'|'collection'|'tasks'|'review'|'quality'|'personal'|'system'|'settings'
 type Filter = {kind: Kind;id: string;name: string}
 const menu: [View,string][] = [['home','首页概览'],['works','作品资料库'],['personal','个人空间'],
   ...Object.entries(kinds) as [Kind,string][],['data','数据中心'],['plugins','插件中心'],['collection','数据采集中心'],['tasks','后台任务中心'],['review','数据冲突审核'],['quality','数据质量中心'],['system','系统安全中心'],['settings','系统设置']]
+const views=menu.map(([id])=>id)
 function Login({onLogin}: {onLogin:(user:Identity)=>void}) {
   const t=useT()
   const [username,setName]=useState('admin');const [password,setPassword]=useState('')
@@ -61,7 +63,7 @@ function Settings({theme,change,locale,setLocale}:{theme:string;change:(t:string
   return <Page title="系统设置" caption="本机工作区偏好"><div className="panel form">
     <label>{t('显示主题')}<select value={theme} onChange={e=>change(e.target.value)}><option value="system">{t('跟随系统')}</option><option value="light">{t('浅色')}</option><option value="dark">{t('深色')}</option></select></label>
     <label>{t('界面语言')}<select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select></label>
-    <small>{t('语言覆盖导航、首页、登录、设置及公共状态；业务表单仍以中文为主。')}</small>
+    <small>{t('语言覆盖主要业务页面；部分动态提示和来源内容保留原文。')}</small>
     <State loading={health.loading} error={health.error}><p>{t('后端版本')}：{health.data?.version} · {t('数据库')}：{health.data?.database}</p></State>
     <p>{t('当前为单管理员、本机部署版本；授权在线来源须由服务器登记并验收。')}</p></div><InstallPanel/></Page>
 }
@@ -75,19 +77,19 @@ function MobileNav({view,navigate,logout,username}:{view:View;navigate:(v:View)=
   const t=useT(),dialog=useRef<HTMLDialogElement>(null)
   const close=()=>dialog.current?.close()
   useEffect(()=>{const mq=window.matchMedia('(min-width: 901px)');const change=()=>{if(mq.matches)dialog.current?.close()};mq.addEventListener('change',change);return()=>mq.removeEventListener('change',change)},[])
-  return <><header className="mobile-header"><div className="brand">JavArchive</div><button onClick={()=>dialog.current?.showModal()} aria-label={t('更多')}>☰</button></header>
+  return <><header className="mobile-header"><div className="brand">JavArchive</div><button onClick={()=>dialog.current?.showModal()} aria-label={t('更多')} aria-haspopup="dialog">☰</button></header>
     <nav className="mobile-bottom" aria-label={t('主导航')}>{(['home','works','personal'] as const).map(id=><button key={id} aria-current={view===id?'page':undefined} onClick={()=>navigate(id)}><span aria-hidden="true">{symbols[id]}</span><small>{t(menu.find(m=>m[0]===id)![1])}</small></button>)}<button aria-haspopup="dialog" onClick={()=>dialog.current?.showModal()}><span aria-hidden="true">⋯</span><small>{t('更多')}</small></button></nav>
     <dialog ref={dialog} className="mobile-drawer" aria-label={t('主导航')}><div className="drawer-top"><strong>JavArchive</strong><button autoFocus onClick={close}>{t('关闭')}</button></div><Navigation view={view} navigate={v=>{close();navigate(v)}}/><div className="account"><span>{username}</span><button onClick={()=>{close();logout()}}>{t('退出')}</button></div></dialog></>
 }
 function Workspace({locale,setLocale}:{locale:Locale;setLocale:(v:Locale)=>void}) {
   const t=useT()
   const [user,setUser]=useState<Identity|null>(null);const [ready,setReady]=useState(false)
-  const [view,setView]=useState<View>('home');const [filter,setFilter]=useState<Filter|undefined>()
+  const [view,setView]=useState<View>(()=>readView(history.state,views));const [filter,setFilter]=useState<Filter|undefined>()
   const [theme,setTheme]=useState(()=>{const s=readPreference('javarchive-theme','system');return ['system','light','dark'].includes(s)?s:'system'})
   const [error,setError]=useState('');const [retry,setRetry]=useState(0)
   useEffect(()=>{let active=true;setReady(false);setError('')
     api<Identity>('/auth/me').then(u=>{if(active)setUser(u)}).catch(e=>{if(active){setUser(null);if(errorText(e)!=='Login required'&&errorText(e)!=='Session expired or invalid')setError(errorText(e))}}).finally(()=>{if(active)setReady(true)})
-    const expire=()=>{setUser(null);setView('home');setFilter(undefined)}
+    const expire=()=>{setUser(null);setView('home');setFilter(undefined);writeView(history,'home',true)}
     window.addEventListener('session-expired',expire)
     return()=>{active=false;window.removeEventListener('session-expired',expire)}
   },[retry])
@@ -96,15 +98,23 @@ function Workspace({locale,setLocale}:{locale:Locale;setLocale:(v:Locale)=>void}
     const update=()=>document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'||(theme==='system'&&media.matches)?'#202124':'#f7f7f8')
     update();media.addEventListener('change',update);return()=>media.removeEventListener('change',update)
   },[theme])
-  const navigate=(v:View)=>{setFilter(undefined);setView(v);window.scrollTo(0,0)}
-  const related=(kind:Kind,ref:Ref)=>{setFilter({kind,id:ref.id,name:ref.name});setView('works')}
+  useEffect(()=>{
+    if(!user)return
+    writeView(history,view,true)
+    const pop=()=>{setFilter(undefined);setView(readView(history.state,views));window.scrollTo(0,0)}
+    window.addEventListener('popstate',pop)
+    return()=>window.removeEventListener('popstate',pop)
+  },[user])
+  const focusMain=()=>{window.scrollTo(0,0);document.getElementById('main-content')?.focus({preventScroll:true})}
+  const navigate=(v:View)=>{setFilter(undefined);if(v!==view)writeView(history,v);setView(v);focusMain()}
+  const related=(kind:Kind,ref:Ref)=>{if(view!=='works')writeView(history,'works');setFilter({kind,id:ref.id,name:ref.name});setView('works');focusMain()}
   if(!ready)return <div className="login"><p role="status">{t('检查登录状态…')}</p></div>
-  if(!user)return <>{error&&<div className="notice">{error} <button onClick={()=>setRetry(n=>n+1)}>{t('重试')}</button></div>}<Login onLogin={u=>{setUser(u);setError('');setView('home')}}/></>
-  const logout=async()=>{try{await api('/auth/logout','POST');setUser(null);setView('home');setFilter(undefined);setError('')}catch(e){setError(errorText(e))}}
+  if(!user)return <>{error&&<div className="notice">{error} <button onClick={()=>setRetry(n=>n+1)}>{t('重试')}</button></div>}<Login onLogin={u=>{setUser(u);setError('');setView('home');writeView(history,'home',true)}}/></>
+  const logout=async()=>{try{await api('/auth/logout','POST');setUser(null);setView('home');setFilter(undefined);setError('');writeView(history,'home',true)}catch(e){setError(errorText(e))}}
   return <div className="shell"><a className="skip-link" href="#main-content">{t('跳转至内容')}</a><aside className="desktop-sidebar"><div className="brand">JavArchive <small>1.0.0-rc.6</small></div><Navigation view={view} navigate={navigate}/>
     <div className="account"><span>{user.username}</span><button onClick={()=>void logout()}>{t('退出')}</button></div></aside>
     <MobileNav view={view} navigate={navigate} logout={()=>void logout()} username={user.username}/>
-    <main id="main-content" tabIndex={-1}><ConnectionNotice/>{error&&<p className="error">{error}</p>}{view==='home'?<Home navigate={navigate}/>:view==='works'?<Library key={filter?.id??'all'} filter={filter} clearFilter={()=>setFilter(undefined)}/>:
+    <main id="main-content" aria-label={t("主内容")} tabIndex={-1}><ConnectionNotice/>{error&&<p className="error">{error}</p>}{view==='home'?<Home navigate={navigate}/>:view==='works'?<Library key={filter?.id??'all'} filter={filter} clearFilter={()=>setFilter(undefined)}/>:
       view==='data'?<DataCenter/>:view==='plugins'?<Plugins/>:view==='collection'?<SourceProfiles/>:view==='tasks'?<Tasks/>:view==='review'?<Review/>:view==='quality'?<Quality/>:view==='personal'?<Personal related={related}/>:view==='system'?<System/>:view==='settings'?<Settings theme={theme} change={setTheme} locale={locale} setLocale={setLocale}/>:<References key={view} kind={view} related={related}/>}</main></div>
 }
 function App(){

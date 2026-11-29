@@ -16,3 +16,12 @@ main{margin:0 auto;min-width:0;padding:32px clamp(20px,4vw,64px) 50px;max-width:
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 .card-cover{width:100%;aspect-ratio:3/4;object-fit:contain;border-radius:8px;background:var(--bg)}.detail-cover{max-width:min(100%,320px);max-height:420px;object-fit:contain;border-radius:10px}.worklist .card-cover{width:72px;max-height:100px}
+
+/* RC.7: avoid horizontal overflow and adapt tablet landscape. */
+main:focus{outline:none}main:focus-visible{outline:2px solid var(--focus);outline-offset:-4px}
+.panel,.workcard,.refrow,.toolbar,.form,fieldset{min-width:0;overflow-wrap:anywhere}
+pre{max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+input,select,textarea{max-width:100%}
+@media(min-width:901px) and (max-width:1180px){.shell{grid-template-columns:210px minmax(0,1fr)}.desktop-sidebar{padding:14px 8px}.nav-group button{font-size:13px;gap:6px}main{padding:24px 22px 40px}.workgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr))}}
+@media(max-width:900px){.toolbar input:not([type=checkbox]):not([type=radio]),.toolbar select,.form input:not([type=checkbox]):not([type=radio]),.form textarea,.form select{font-size:16px}.mobile-drawer[open]{max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}.mobile-bottom button{min-height:52px}.pagehead{flex-wrap:wrap}.pagehead>div{flex:1 1 180px}.toolbar button{white-space:normal}.refrow>div{max-width:100%}}
+@media(max-width:340px){.workgrid,.stats{grid-template-columns:minmax(0,1fr)}}

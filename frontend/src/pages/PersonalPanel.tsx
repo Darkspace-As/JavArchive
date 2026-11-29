@@ -38,7 +38,7 @@ function RecordEditor({initial,reload}:{initial:PersonalRecord;reload:()=>void})
   return <form className="form" onSubmit={e=>{e.preventDefault();void save()}}>
     <fieldset disabled={busy}><legend>{t("编辑个人记录")}</legend><label className="inline"><input type="checkbox" checked={v.favorite} onChange={e=>patch('favorite',e.target.checked)}/>{t("收藏作品")}</label>
     <label>{t("个人评分")}<select value={v.rating??''} onChange={e=>patch('rating',e.target.value?Number(e.target.value):null)}><option value="">{t("未评分")}</option>{Array.from({length:10},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} / 10</option>)}</select></label>
-    <label>{t("观看状态")}<select value={v.watch_status} onChange={e=>patch('watch_status',e.target.value as WatchStatus)}>{Object.entries(watchLabels).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label>
+    <label>{t("观看状态")}<select value={v.watch_status} onChange={e=>patch('watch_status',e.target.value as WatchStatus)}>{Object.entries(watchLabels).map(([k,label])=><option key={k} value={k}>{t(label)}</option>)}</select></label>
     <label>{t("私人笔记")}<textarea maxLength={10000} value={v.note??''} onChange={e=>patch('note',e.target.value||null)}/></label>
     <fieldset><legend>{t("个人标签（与公共分类分开）")}</legend><div className="toolbar"><input aria-label={t("新增个人标签")} maxLength={60} value={tag} onChange={e=>setTag(e.target.value)}/><button type="button" disabled={!tag.trim()||v.personal_tags.length>=30} onClick={addTag}>{t("添加")}</button></div>
       {v.personal_tags.map(t=><span className="chip" key={t}>{t}<button type="button" aria-label={'移除 '+t} onClick={()=>patch('personal_tags',v.personal_tags.filter(x=>x!==t))}>×</button></span>)}</fieldset></fieldset>

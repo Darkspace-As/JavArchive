@@ -22,9 +22,9 @@ export function Quality(){
       <div className="stat"><span>{t("有效作品")}</span><strong>{summary.data.works}</strong></div>
       <div className="stat"><span>{t("重复编号候选组")}</span><strong>{summary.data.duplicate_candidate_groups}</strong></div>
       <div className="stat"><span>{t("待审核冲突")}</span><strong>{summary.data.pending_conflicts}</strong></div>
-      {Object.entries(summary.data.missing).map(([k,v])=><button className="stat" key={k} onClick={()=>{setField(k);setPage(0)}}><span>缺失 · {fields[k]}</span><strong>{v}</strong></button>)}
+      {Object.entries(summary.data.missing).map(([k,v])=><button className="stat" key={k} onClick={()=>{setField(k);setPage(0)}}><span>{t('缺失')} · {t(fields[k])}</span><strong>{v}</strong></button>)}
     </div>}</State>
-    <div className="panel"><h2>{t("缺失字段")}</h2><label>{t("字段")} <select value={field} onChange={e=>{setField(e.target.value);setPage(0)}}>{Object.entries(fields).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+    <div className="panel"><h2>{t("缺失字段")}</h2><label>{t("字段")} <select value={field} onChange={e=>{setField(e.target.value);setPage(0)}}>{Object.entries(fields).map(([k,v])=><option key={k} value={k}>{t(v)}</option>)}</select></label>
       <State loading={missing.loading} error={missing.error} empty={missing.data?.length===0}>{missing.data?.map(w=><div className="refrow" key={w.id}><strong>{w.title}</strong><small>{w.namespace} / {w.identifier}</small></div>)}</State><Pager page={page} size={size} count={missing.data?.length??0} setPage={setPage}/></div>
     <div className="panel"><h2>{t("重复编号候选")}</h2><p>{t("跨命名空间的相同规范编号仅是候选，不代表同一作品，不自动删除或合并。")}</p>
       <State loading={duplicates.loading} error={duplicates.error} empty={duplicates.data?.length===0}>{duplicates.data?.map(d=><div className="refrow" key={d.identifier}><strong>{d.identifier}</strong><span>{d.count} 条记录</span></div>)}</State><Pager page={dupPage} size={size} count={duplicates.data?.length??0} setPage={setDupPage}/></div>

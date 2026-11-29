@@ -30,9 +30,9 @@ function RefPicker({kind,value,change}:{kind:Kind;value:string|null;change:(v:st
   const t=useT()
   const [q,setQ]=useState('')
   const state=useData<Ref[]>('/references/'+kind+query({q,limit:100}))
-  return <fieldset><legend>{kinds[kind]}</legend><div className="toolbar">
-    <input aria-label={'搜索'+kinds[kind]} maxLength={250} placeholder={t("查找字典")} value={q} onChange={e=>setQ(e.target.value)}/>
-    <select aria-label={kinds[kind]} value={value??''} onChange={e=>change(e.target.value||null)}>
+  return <fieldset><legend>{t(kinds[kind])}</legend><div className="toolbar">
+    <input aria-label={t('搜索')+' '+t(kinds[kind])} maxLength={250} placeholder={t("查找字典")} value={q} onChange={e=>setQ(e.target.value)}/>
+    <select aria-label={t(kinds[kind])} value={value??''} onChange={e=>change(e.target.value||null)}>
       <option value="">{t("不限")}</option>{value&&!state.data?.some(r=>r.id===value)&&<option value={value}>{value}</option>}
       {state.data?.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
     {state.error&&<small className="error">{state.error}</small>}<small>{t("最多显示 100 条；搜索可缩小范围。")}</small>
@@ -85,7 +85,7 @@ export function AdvancedSearch({draft,change,apply}:{draft:SearchFilters;change:
     <div className="toolbar"><input aria-label={t("搜索作品")} placeholder={t("名称、编号、人员、标签或说明")} maxLength={250} value={draft.q} onChange={e=>{patch('q',e.target.value);setSuggest(false)}}/>
       <button className="primary">{t("搜索")}</button><button type="button" disabled={draft.q.trim().length<2} onClick={()=>setSuggest(!suggest)}>{t("搜索建议")}</button><button type="button" onClick={()=>setOpen(!open)}>{open?'收起筛选':'高级筛选'}</button><button type="button" onClick={()=>setCalendar(!calendar)}>{t("发行日历")}</button></div>
     {suggest&&<State loading={suggestions.loading} error={suggestions.error} empty={suggestions.data?.length===0}>{suggestions.data?.map(s=><button key={s.id} type="button" onClick={()=>{const f={...draft,q:s.identifier,sort:'relevance'};change(f);apply(f);setSuggest(false)}}>{s.identifier} · {s.title}</button>)}</State>}
-    <div className="toolbar"><label>{t("排序")} <select value={draft.sort} onChange={e=>{const f={...draft,sort:e.target.value};change(f);apply(f)}}>{Object.entries(sorts).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+    <div className="toolbar"><label>{t("排序")} <select value={draft.sort} onChange={e=>{const f={...draft,sort:e.target.value};change(f);apply(f)}}>{Object.entries(sorts).map(([k,v])=><option key={k} value={k}>{t(v)}</option>)}</select></label>
       <label className="inline"><input type="checkbox" checked={draft.include_archived} onChange={e=>patch('include_archived',e.target.checked)}/>{t("含归档")}</label>
       <button type="button" onClick={()=>{change(initialFilters);apply(initialFilters)}}>{t("重置")}</button></div>
     {open&&<>
@@ -97,7 +97,7 @@ export function AdvancedSearch({draft,change,apply}:{draft:SearchFilters;change:
       <label>{t("发行日期止")}<input type="date" value={draft.date_to??''} onChange={e=>patch('date_to',e.target.value||null)}/></label>
       <label>{t("最短时长")}<input type="number" min={1} max={100000} value={draft.duration_min??''} onChange={e=>patch('duration_min',e.target.value?Number(e.target.value):null)}/></label>
       <label>{t("最长时长")}<input type="number" min={1} max={100000} value={draft.duration_max??''} onChange={e=>patch('duration_max',e.target.value?Number(e.target.value):null)}/></label>
-      <label>{t("缺失字段")}<select value={draft.missing??''} onChange={e=>patch('missing',e.target.value||null)}><option value="">{t("不限")}</option>{Object.entries(missingFields).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+      <label>{t("缺失字段")}<select value={draft.missing??''} onChange={e=>patch('missing',e.target.value||null)}><option value="">{t("不限")}</option>{Object.entries(missingFields).map(([k,v])=><option key={k} value={k}>{t(v)}</option>)}</select></label>
       <button className="primary">{t("应用组合筛选")}</button>
     </>}
     <details><summary>{t("本机筛选收藏与搜索历史")}</summary><p>{t("仅存当前浏览器，不同步；同一设备使用者可能看到这些内容。历史默认不记录。")}</p>

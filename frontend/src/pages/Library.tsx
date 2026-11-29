@@ -33,12 +33,12 @@ export function Library({filter, clearFilter}: Props) {
   if (creating) return <Page title="新增作品"><WorkEditor onClose={() => create(false)} onSaved={changed}/></Page>
   if (detail) return <WorkDetail id={detail} back={() => select(null)} changed={changed}/>
   return <Page title="作品资料库" caption="浏览、搜索和维护独立资料。" action={<button className="primary" onClick={() => create(true)}>{t('＋ 新增资料')}</button>}>
-    {filter && <p>关联筛选：{filter.name} <button onClick={() => {clearFilter(); setPage(0)}}>{t("清除")}</button></p>}
+    {filter && <p>{t('关联筛选')}：{filter.name} <button onClick={() => {clearFilter(); setPage(0)}}>{t("清除")}</button></p>}
     <AdvancedSearch draft={draft} change={setDraft} apply={f=>{setApplied(f);setPage(0)}}/>
     <div className="toolbar"><span>{result?t('匹配 {n} 条',{n:result.total}):t('检索资料')}</span><button onClick={()=>setGrid(!grid)}>{t(grid?'列表视图':'网格视图')}</button></div>
     <State loading={loading} error={error} empty={data?.length === 0}>
       <div className={grid ? 'workgrid' : 'worklist'}>{data?.map(w => <button className="workcard" key={w.id} onClick={() => select(w.id)}>
-        {coverIds.data?.includes(w.id)&&<img className="card-cover" loading="lazy" src={'/api/v1/enrichment/covers/'+w.id} alt=""/>}<span className="mono">{w.namespace} / {w.identifier}</span><strong>{w.title}</strong>
+        {coverIds.data?.includes(w.id)&&<img className="card-cover" loading="lazy" decoding="async" src={'/api/v1/enrichment/covers/'+w.id} alt=""/>}<span className="mono">{w.namespace} / {w.identifier}</span><strong>{w.title}</strong>
         <small>{w.release_date || t('日期未填写')}{w.archived ? ' · '+t('已归档') : ''}</small>
       </button>)}</div>
     </State>
@@ -66,7 +66,7 @@ export function WorkDetail({id, back, changed}: {id: string; back: () => void; c
     <State loading={loading} error={error}>
       {w && (editing ? <WorkEditor initial={w} onClose={() => edit(false)} onSaved={changed}/> : <>
         <div className="panel"><div className="toolbar"><span className="mono">{w.namespace} / {w.identifier}</span>
-          {!w.archived && <button onClick={() => edit(true)}>{t("编辑")}</button>}<button disabled={busy} onClick={archive}>{w.archived ? '恢复' : '归档'}</button></div>
+          {!w.archived && <button onClick={() => edit(true)}>{t("编辑")}</button>}<button disabled={busy} onClick={archive}>{t(w.archived ? '恢复' : '归档')}</button></div>
           {issue && <p className="error">{issue}</p>}
           <dl><dt>{t("发行日期")}</dt><dd>{w.release_date || '—'}</dd><dt>{t("时长（分钟）")}</dt><dd>{w.duration_minutes ?? '—'}</dd>
           <dt>{t("说明")}</dt><dd className="preserve">{w.description || '—'}</dd>
