@@ -25,14 +25,14 @@ type Filter = {kind: Kind;id: string;name: string}
 const menu: [View,string][] = [['home','首页概览'],['works','作品资料库'],['personal','个人空间'],
   ...Object.entries(kinds) as [Kind,string][],['data','数据中心'],['plugins','插件中心'],['collection','数据采集中心'],['tasks','后台任务中心'],['review','数据冲突审核'],['quality','数据质量中心'],['system','系统安全中心'],['settings','系统设置']]
 const views=menu.map(([id])=>id)
-function Login({onLogin}: {onLogin:(user:Identity)=>void}) {
+function Login({onLogin,locale,setLocale}: {onLogin:(user:Identity)=>void;locale:Locale;setLocale:(v:Locale)=>void}) {
   const t=useT()
   const [username,setName]=useState('admin');const [password,setPassword]=useState('')
   const [busy,setBusy]=useState(false);const [error,setError]=useState('')
   return <div className="login"><form className="panel form" onSubmit={async e=>{e.preventDefault();setBusy(true);setError('')
     try{onLogin(await api<Identity>('/auth/login','POST',{username,password}))}
     catch(e){setError(errorText(e))}finally{setPassword('');setBusy(false)}}}>
-    <div className="brand">JavArchive</div><h1>{t('登录你的资料空间')}</h1><p>{t('私有 · 自托管 · 资料管理')}</p>
+    <div className="brand">JavArchive</div><label>{t("界面语言")}<select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select></label><h1>{t('登录你的资料空间')}</h1><p>{t('私有 · 自托管 · 资料管理')}</p>
     <label>{t('管理员账号')}<input autoComplete="username" required value={username} onChange={e=>setName(e.target.value)}/></label>
     <label>{t('密码')}<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
     <button className="primary" disabled={busy}>{t(busy?'登录中…':'登录')}</button>{error&&<p className="error" role="alert">{error}</p>}
@@ -43,7 +43,7 @@ function Home({navigate}:{navigate:(v:View)=>void}) {
   const stats=useData<Record<string,number>>('/stats')
   const personal=useData<{favorites:number;collections:number}>('/personal/summary')
   const quality=useData<{pending_conflicts:number}>('/quality/summary')
-  return <Page title="工作台" caption="JavArchive · v1.0.0-rc.6">
+  return <Page title="工作台" caption="JavArchive · v1.0.0-rc.7">
     <div className="dashboard-hero"><div><small>JavArchive / {t('工作区')}</small><h2>{t('开始管理')}</h2><p>{t('创建字典、录入作品，或从合法持有的结构化资料导入。')}</p></div>
       <div className="toolbar"><button className="primary" onClick={()=>navigate('works')}>{t('打开资料库')}</button><button onClick={()=>navigate('data')}>{t('数据导入')}</button></div></div>
     <h2>{t('资料库概览')}</h2><State loading={stats.loading} error={stats.error}>
@@ -109,9 +109,9 @@ function Workspace({locale,setLocale}:{locale:Locale;setLocale:(v:Locale)=>void}
   const navigate=(v:View)=>{setFilter(undefined);if(v!==view)writeView(history,v);setView(v);focusMain()}
   const related=(kind:Kind,ref:Ref)=>{if(view!=='works')writeView(history,'works');setFilter({kind,id:ref.id,name:ref.name});setView('works');focusMain()}
   if(!ready)return <div className="login"><p role="status">{t('检查登录状态…')}</p></div>
-  if(!user)return <>{error&&<div className="notice">{error} <button onClick={()=>setRetry(n=>n+1)}>{t('重试')}</button></div>}<Login onLogin={u=>{setUser(u);setError('');setView('home');writeView(history,'home',true)}}/></>
+  if(!user)return <>{error&&<div className="notice">{error} <button onClick={()=>setRetry(n=>n+1)}>{t('重试')}</button></div>}<Login locale={locale} setLocale={setLocale} onLogin={u=>{setUser(u);setError('');setView('home');writeView(history,'home',true)}}/></>
   const logout=async()=>{try{await api('/auth/logout','POST');setUser(null);setView('home');setFilter(undefined);setError('');writeView(history,'home',true)}catch(e){setError(errorText(e))}}
-  return <div className="shell"><a className="skip-link" href="#main-content">{t('跳转至内容')}</a><aside className="desktop-sidebar"><div className="brand">JavArchive <small>1.0.0-rc.6</small></div><Navigation view={view} navigate={navigate}/>
+  return <div className="shell"><a className="skip-link" href="#main-content">{t('跳转至内容')}</a><aside className="desktop-sidebar"><div className="brand">JavArchive <small>1.0.0-rc.7</small></div><Navigation view={view} navigate={navigate}/>
     <div className="account"><span>{user.username}</span><button onClick={()=>void logout()}>{t('退出')}</button></div></aside>
     <MobileNav view={view} navigate={navigate} logout={()=>void logout()} username={user.username}/>
     <main id="main-content" aria-label={t("主内容")} tabIndex={-1}><ConnectionNotice/>{error&&<p className="error">{error}</p>}{view==='home'?<Home navigate={navigate}/>:view==='works'?<Library key={filter?.id??'all'} filter={filter} clearFilter={()=>setFilter(undefined)}/>:
