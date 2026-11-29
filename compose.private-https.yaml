@@ -1,0 +1,33 @@
+# Requires Docker Compose >=2.24.4. Use only after private_access.py check.
+services:
+  api:
+    environment:
+      APP_SECURE_COOKIE: "true"
+      APP_PRIVATE_HOSTS: "${PRIVATE_TLS_HOST:?Set PRIVATE_TLS_HOST}"
+  web:
+    ports: !reset []
+  https:
+    image: nginx:1.28-alpine
+    ports:
+      - "${PRIVATE_TLS_BIND:-127.0.0.1}:${PRIVATE_TLS_PORT:-8443}:8443"
+    environment:
+      PRIVATE_TLS_HOST: "${PRIVATE_TLS_HOST:?Set PRIVATE_TLS_HOST}"
+      NGINX_ENVSUBST_FILTER: "^PRIVATE_TLS_HOST$"
+    volumes:
+      - type: bind
+        source: ./deploy/https/private.conf.template
+        target: /etc/nginx/templates/private.conf.template
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${PRIVATE_TLS_DIR:?Set PRIVATE_TLS_DIR}"
+        target: /etc/javarchive/tls
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      web:
+        condition: service_started
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped

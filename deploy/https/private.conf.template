@@ -1,0 +1,29 @@
+# The only published listener in the private HTTPS profile.
+server {
+    listen 8443 ssl default_server;
+    ssl_reject_handshake on;
+    return 421;
+}
+server {
+    listen 8443 ssl;
+    server_name ${PRIVATE_TLS_HOST};
+    ssl_certificate /etc/javarchive/tls/cert.pem;
+    ssl_certificate_key /etc/javarchive/tls/key.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_tickets off;
+    server_tokens off;
+    access_log off;
+    add_header Strict-Transport-Security "max-age=86400" always;
+    if ($host != "${PRIVATE_TLS_HOST}") { return 421; }
+    location / {
+        proxy_pass http://web:8080;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For "";
+        proxy_set_header X-Forwarded-Proto "";
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header Forwarded "";
+        client_max_body_size 2m;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
+    }
+}

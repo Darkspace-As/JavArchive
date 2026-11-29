@@ -1,0 +1,21 @@
+# Optional locally loaded or explicitly approved private-registry images.
+# Docker Compose >=2.24.4; specify the same trusted backend build for all four roles.
+services:
+  migrate:
+    build: !reset null
+    image: "${JAVARCHIVE_BACKEND_IMAGE:?Set trusted backend image}"
+  offline-runner:
+    build: !reset null
+    image: "${JAVARCHIVE_BACKEND_IMAGE:?Set trusted backend image}"
+  api:
+    build: !reset null
+    image: "${JAVARCHIVE_BACKEND_IMAGE:?Set trusted backend image}"
+  worker:
+    build: !reset null
+    image: "${JAVARCHIVE_BACKEND_IMAGE:?Set trusted backend image}"
+  scheduler:
+    build: !reset null
+    image: "${JAVARCHIVE_BACKEND_IMAGE:?Set trusted backend image}"
+  web:
+    build: !reset null
+    image: "${JAVARCHIVE_WEB_IMAGE:?Set trusted frontend image}"
