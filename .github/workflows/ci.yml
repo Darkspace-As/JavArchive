@@ -116,7 +116,7 @@ jobs:
         run: docker compose -f compose.yaml -f compose.images.yaml -f compose.private-https.yaml down -v
 
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       JAVARCHIVE_CI_SMOKE: '1'
       POSTGRES_DB: javarchive_ci_test
@@ -167,7 +167,7 @@ jobs:
           # A nonzero exit can mean vulnerabilities or service failure. Report
           # both as open review items, never claim a clean audit based on CI success.
           if [ "$py_status" != 0 ] || [ "$npm_status" != 0 ]; then
-            echo "::warning::Dependency audit has findings or could not complete; stable release remains blocked pending review."
+            echo "::warning::Dependency audit has findings or could not complete; candidate packaging is blocked."
           fi
       - uses: actions/upload-artifact@v4
         if: always()
@@ -176,6 +176,12 @@ jobs:
           path: audit/
           if-no-files-found: error
           retention-days: 14
+      - name: Enforce successful dependency audit
+        run: |
+          test -s audit/python-audit.json
+          test -s audit/npm-audit.json
+          grep -qx 'python_exit=0' audit/status.txt
+          grep -qx 'npm_exit=0' audit/status.txt
 
   candidate-artifact:
     needs: [backend, frontend, integration, private-https, browser, dependency-audit]
