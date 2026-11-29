@@ -5,7 +5,8 @@
 | 验收项目 | 当前结论 |
 |---|---|
 | 11 个迁移的 revision/down_revision 链 | 已读取实际文件，链连续；未执行真实迁移 |
-| 版本一致性及 Python 语法检查 | 新增 release_check.py，需在完整 checkout 运行 |
+| 版本一致性及 Python 语法检查 | 候选六个版本文件已核对一致；全仓库语法检查需在完整 checkout 运行 |
+| 请求验证错误脱敏 | 最小 FastAPI 应用三个请求检查通过；仓库认证回归待 CI |
 | 既有后端 pytest、ruff | CI 已配置，未取得运行结果 |
 | 前端 TypeScript/Vite、Node tests | CI 已配置，未取得完整构建结果 |
 | PostgreSQL/Compose 全链路 | 待运行 |

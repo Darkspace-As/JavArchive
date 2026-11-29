@@ -82,3 +82,12 @@ def test_validation_does_not_echo_private_input(client):
     assert response.status_code == 422
     assert "synthetic-secret-do-not-echo" not in response.text
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_oversized_password_does_not_echo_private_input(client):
+    response = client.post("/api/v1/auth/login", json={
+        "username": "admin", "password": "synthetic-secret-" * 40
+    })
+    assert response.status_code == 422
+    assert "synthetic-secret-" not in response.text
+    assert response.headers["cache-control"] == "no-store"

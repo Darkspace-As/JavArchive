@@ -1,7 +1,6 @@
 """Static release consistency check; never marks a release stable."""
 import ast
 import json
-import re
 import tomllib
 from pathlib import Path
 
