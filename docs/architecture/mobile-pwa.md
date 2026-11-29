@@ -7,3 +7,5 @@
 PWA 采用 Web App Manifest、192/512 PNG 及 Apple touch icon。仅生产构建且安全上下文注册 /sw.js；支持浏览器安装事件（若提供），Safari 通过分享菜单安装。无原生 iOS IPA。Service Worker 仅在安装时缓存静态 offline.html，导航请求网络失败时返回该页面；API、非 GET、其他资源、跨域请求不拦截。无用户数据离线缓存。更新时删除自身旧缓存，不触碰其他应用缓存。当前 localhost 绑定与 Host 校验维持原样，手机访问需要另行配置可信私有 HTTPS，不能用本机地址直接访问电脑。
 
 版本不引入数据库迁移或外部 CDN。实际 iPhone/iPad/Android 和桌面浏览器安装、无障碍及全页响应式验收待完成；真实在线来源未接入。
+
+隔离 Node 测试5项通过；模拟事件测试不能证明实际设备安装与缓存行为。应用安装完成不等于当前窗口进入独立模式，按 display-mode 判断。作品原始标题不参与界面词条替换。

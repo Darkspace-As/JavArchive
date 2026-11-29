@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import { useT } from './i18n'
-export function Page({ title, caption, action, children }: {
-  title: string; caption?: string; action?: ReactNode; children: ReactNode
+export function Page({ title, caption, action, children, rawTitle=false }: {
+  title: string; rawTitle?: boolean; caption?: string; action?: ReactNode; children: ReactNode
 }) {
   const t=useT()
-  return <section className="page"><div className="pagehead"><div><h1>{t(title)}</h1>{caption&&<p>{t(caption)}</p>}</div>{action}</div>{children}</section>
+  return <section className="page"><div className="pagehead"><div><h1>{rawTitle?title:t(title)}</h1>{caption&&<p>{t(caption)}</p>}</div>{action}</div>{children}</section>
 }
 export function State({ loading, error, empty, children }: {
   loading: boolean; error: string; empty?: boolean; children: ReactNode

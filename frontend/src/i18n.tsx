@@ -329,6 +329,6 @@ export function initialLocale():Locale{const s=readPreference('javarchive-locale
 const LocaleContext=createContext<Locale>('zh-CN')
 export function LocaleProvider({locale,children}:{locale:Locale;children:ReactNode}){return <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>}
 export function useT(){const locale=useContext(LocaleContext);return (key:string,values:Record<string,string|number>={})=>{
-  const pair=translations[key];const text=locale==='zh-CN'||!pair?key:pair[locale==='en'?0:1]
+  const pair=Object.hasOwn(translations,key)?translations[key]:undefined;const text=locale==='zh-CN'||!pair?key:pair[locale==='en'?0:1]
   return text.replace(/\{(\w+)\}/g,(_,name:string)=>String(values[name]??'{'+name+'}'))
 }}

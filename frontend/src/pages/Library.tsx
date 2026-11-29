@@ -60,7 +60,7 @@ export function WorkDetail({id, back, changed}: {id: string; back: () => void; c
     try { await api('/works/' + id + (w.archived ? '/restore' : ''), w.archived ? 'POST' : 'DELETE'); changed() }
     catch(e) { setIssue(errorText(e)) } finally {setBusy(false)}
   }
-  return <Page title={w?.title ?? '作品详情'} action={<button onClick={back}>{t('返回资料库')}</button>}>
+  return <Page title={w?.title ?? '作品详情'} rawTitle={Boolean(w)} action={<button onClick={back}>{t('返回资料库')}</button>}>
     <State loading={loading} error={error}>
       {w && (editing ? <WorkEditor initial={w} onClose={() => edit(false)} onSaved={changed}/> : <>
         <div className="panel"><div className="toolbar"><span className="mono">{w.namespace} / {w.identifier}</span>

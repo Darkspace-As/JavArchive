@@ -90,7 +90,11 @@ function Workspace({locale,setLocale}:{locale:Locale;setLocale:(v:Locale)=>void}
     window.addEventListener('session-expired',expire)
     return()=>{active=false;window.removeEventListener('session-expired',expire)}
   },[retry])
-  useEffect(()=>{document.documentElement.dataset.theme=theme;writePreference('javarchive-theme',theme)},[theme])
+  useEffect(()=>{document.documentElement.dataset.theme=theme;writePreference('javarchive-theme',theme)
+    const media=window.matchMedia('(prefers-color-scheme: dark)')
+    const update=()=>document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'||(theme==='system'&&media.matches)?'#202124':'#f7f7f8')
+    update();media.addEventListener('change',update);return()=>media.removeEventListener('change',update)
+  },[theme])
   const navigate=(v:View)=>{setFilter(undefined);setView(v);window.scrollTo(0,0)}
   const related=(kind:Kind,ref:Ref)=>{setFilter({kind,id:ref.id,name:ref.name});setView('works')}
   if(!ready)return <div className="login"><p role="status">{t('检查登录状态…')}</p></div>

@@ -15,9 +15,9 @@ export function InstallPanel(){
   const t=useT()
   const [available,setAvailable]=useState(Boolean(pending))
   const [standalone,setStandalone]=useState(()=>window.matchMedia('(display-mode: standalone)').matches||Boolean((navigator as Navigator&{standalone?:boolean}).standalone))
-  useEffect(()=>{const change=()=>setAvailable(Boolean(pending));const installed=()=>setStandalone(true)
-    window.addEventListener('install-ready',change);window.addEventListener('appinstalled',installed)
-    return()=>{window.removeEventListener('install-ready',change);window.removeEventListener('appinstalled',installed)}
+  useEffect(()=>{const change=()=>setAvailable(Boolean(pending));const media=window.matchMedia('(display-mode: standalone)');const installed=()=>setStandalone(media.matches||Boolean((navigator as Navigator&{standalone?:boolean}).standalone))
+    window.addEventListener('install-ready',change);window.addEventListener('appinstalled',installed);media.addEventListener('change',installed)
+    return()=>{window.removeEventListener('install-ready',change);window.removeEventListener('appinstalled',installed);media.removeEventListener('change',installed)}
   },[])
   async function install(){const event=pending;if(!event)return;pending=null;setAvailable(false);try{await event.prompt();await event.userChoice}catch{/* manual browser install remains available */}}
   return <div className="panel"><h2>{t('安装到主屏幕')}</h2>
