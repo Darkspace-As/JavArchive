@@ -1,6 +1,5 @@
 """Host-side backup utility. Restore creates a separate database only."""
 import argparse
-import stat
 import hashlib
 import json
 import os
@@ -116,6 +115,12 @@ def verify(folder):
     data = json.loads(meta.read_text(encoding='utf-8'))
     if not isinstance(data, dict):
         raise ValueError('Invalid backup manifest')
+    if type(data.get('schema')) is not int or type(data.get('bytes')) is not int:
+        raise ValueError('Invalid manifest fields')
+    if not isinstance(data.get('created_at'), str):
+        raise ValueError('Invalid backup timestamp')
+    if datetime.fromisoformat(data['created_at']).tzinfo is None:
+        raise ValueError('Missing timezone')
     expected = {1: DUMP, 2: ENCRYPTED}.get(data.get('schema'))
     if expected is None or data.get('file') != expected:
         raise ValueError('Unsupported backup format')
@@ -169,6 +174,7 @@ def inventory(root):
                          "verified": True})
         except (OSError, ValueError, KeyError, TypeError):
             rows.append({"name": folder.name, "verified": False})
+    rows.sort(key=lambda row: (row.get('created_at', ''), row['name']), reverse=True)
     return rows
 
 

@@ -16,3 +16,6 @@ backups/
 *.sql.gz
 .DS_Store
 .idea/
+
+backup-status/
+*.backup.key

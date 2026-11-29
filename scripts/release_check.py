@@ -5,8 +5,8 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.0.0-rc.5"
-PY_VERSION = "1.0.0rc5"
+VERSION = "1.0.0-rc.6"
+PY_VERSION = "1.0.0rc6"
 HEAD = "0013_plugin_approvals"
 
 

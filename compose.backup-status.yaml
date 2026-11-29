@@ -1,0 +1,12 @@
+# Opt-in. Create backup-status/ with mode 0755 first.
+services:
+  api:
+    environment:
+      JAVARCHIVE_BACKUP_STATUS: /run/backup-status/status.json
+    volumes:
+      - type: bind
+        source: ./backup-status
+        target: /run/backup-status
+        read_only: true
+        bind:
+          create_host_path: false

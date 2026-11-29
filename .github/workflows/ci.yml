@@ -21,6 +21,7 @@ jobs:
       - run: python ../scripts/release_check.py
       - run: ruff check .
       - run: pytest -q
+      - run: gpg --version
       - run: PYTHONPATH=../scripts pytest -q ../scripts/tests
   frontend:
     runs-on: ubuntu-latest
@@ -63,6 +64,7 @@ jobs:
           test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$id")" = true
           docker compose exec -T offline-runner python -c "import os; assert not any(k in os.environ for k in ('POSTGRES_PASSWORD','ADMIN_PASSWORD','JAVARCHIVE_HTTP_FEEDS')); assert os.stat('/run/javarchive/offline.sock').st_mode & 0o777 == 0o600"
       - run: python scripts/ci/catalog_smoke.py
+      - run: gpg --version
       - run: python scripts/ci/backup_smoke.py
       - run: python scripts/ci/upgrade_smoke.py
       - run: python scripts/ci/performance_smoke.py

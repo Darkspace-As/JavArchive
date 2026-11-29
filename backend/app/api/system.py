@@ -8,6 +8,7 @@ from app.catalog import tables as t
 from app.security import audit, auth
 from app.security.policy import policy
 from app.system.monitor import statuses
+from app.system.backup_status import read_report
 
 router = APIRouter(prefix="/system", dependencies=[Depends(auth.require_admin)])
 
@@ -24,6 +25,11 @@ def status(db: auth.DB):
             "private_hosts_configured": len(policy.hosts) > 2,
             "plugin_boundary": ("offline_container_and_trusted_online_process"
                                 if os.getenv("JAVARCHIVE_OFFLINE_SOCKET") else "trusted_process_only")}
+
+
+@router.get("/backup-status")
+def backup_status():
+    return read_report()
 
 
 @router.get("/security-events")

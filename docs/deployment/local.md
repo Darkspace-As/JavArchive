@@ -58,3 +58,6 @@ Python 构建使用 backend/constraints-ci.txt（RC.1 CI 已安装版本，不�
 
 ## RC.5
 升级前停止任务并备份，迁移至 0013_plugin_approvals。Compose 新增 offline-runner 和 plugin_socket 卷，API 与 Worker 依赖 runner 健康；卷仅为 socket 通信，不是资料卷。不得删除数据库卷。重建所有服务保持发行包一致。队列旧摘要在升级后失效，需重新提交未完成任务；已完成资料保留。第三方插件安装升级见 ../plugins/operations.md。
+
+## RC.6
+无新迁移，仍为 0013_plugin_approvals。加密备份与状态报告配置见 backup.md，升级预检及独立验证流程见 upgrade.md。自动生产升级或回滚未实现。保留旧库和旧代码，禁止 down -v。

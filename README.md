@@ -6,7 +6,7 @@
 
 独立、自托管、可扩展的资料数据库与个人管理工作区。
 
-`v1.0.0-rc.5` · Release candidate · Private project
+`v1.0.0-rc.6` · Release candidate · Private project
 
 [安装部署](docs/deployment/local.md) · [使用指南](docs/guide/user-guide.md) · [发布验收](docs/development/release-acceptance.md) · [更新记录](CHANGELOG.md)
 
@@ -16,7 +16,7 @@
 
 JavArchive 将结构化资料、检索、插件、任务调度和私人记录集中在同一工作区。无需依赖本地媒体文件。默认单管理员、仅本机访问。
 
-**当前状态：发布候选版本，不是正式稳定版。** RC.4 已通过完整 CI（含 10 万条性能测试），部分搜索延迟未达到目标。RC.5 加入版本审批、无网络离线执行容器及只读导出插件，本次 CI 待运行。真实外部来源、实机和私有 HTTPS 仍待验收。
+**当前状态：发布候选版本，不是正式稳定版。** RC.5 已通过完整 CI（65 后端测试与13项迁移）。RC.6 新增加密备份、只读备份状态与升级预检，本次 CI 待运行。真实外部来源、实机和私有 HTTPS 仍待验收。
 
 ## 功能
 
@@ -62,6 +62,8 @@ curl -f http://127.0.0.1:8080/api/v1/health
 见 [别名、封面与搜索](docs/architecture/enrichment.md)。私人封面仅接收管理员上传的授权非露骨 JPEG/PNG，服务器重新编码并保存在数据库；不抓取外部图片，不离线缓存。
 
 ## 备份与升级
+
+RC.6 支持宿主机 GnuPG 加密备份、只读状态报告、显式保留策略和本地版本升级预检。生产切换与回滚仍由管理员确认，见 [运维升级](docs/deployment/upgrade.md)。
 
 ```sh
 python scripts/backup.py create
