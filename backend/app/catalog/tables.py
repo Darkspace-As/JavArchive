@@ -241,3 +241,12 @@ task_events = sa.Table(
     sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
 )
 sa.Index("ix_task_events_task", task_events.c.task_id, task_events.c.created_at)
+
+sa.Index("ix_works_release_order", works.c.archived, works.c.release_date, works.c.id)
+sa.Index("ix_works_updated_order", works.c.archived, works.c.updated_at, works.c.id)
+sa.Index("ix_works_created_order", works.c.archived, works.c.created_at, works.c.id)
+sa.Index("ix_works_studio", works.c.studio_id)
+sa.Index("ix_works_publisher", works.c.publisher_id)
+sa.Index("ix_works_series", works.c.series_id)
+sa.Index("ix_works_source", works.c.source_id)
+sa.Index("ix_identifier_value", work_identifiers.c.value)

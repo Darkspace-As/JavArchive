@@ -135,3 +135,9 @@ conflicts = call('/merge-conflicts')
 review = call('/merge-conflicts/bulk-resolve', {'ids': [c['id'] for c in conflicts], 'decision': 'reject'})
 assert all(r['ok'] for r in review['results'])
 assert call('/quality/summary')['pending_conflicts'] == 0
+
+search_result = call('/search/works', {'filters': {'namespace': 'synthetic', 'q': 'worker-ci-001'}})
+assert search_result['total'] == 1
+assert search_result['works'][0]['identifier'] == 'worker-ci-001'
+assert call('/search/works', {'filters': {'q': 'CI metadata supplement', 'mode': 'fulltext'}})['total'] == 2
+assert call('/search/calendar?start=2020-01-01&end=2020-01-31') == []

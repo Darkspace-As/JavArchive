@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.catalog import service as s, tables as t
+from app.catalog.search import hydrate
 from app.catalog.exchange import export_csv, parse_csv
 from app.catalog.schemas import (
     Batch, HistoryOutput, ImportResult, RefInput, RefOutput, WorkInput, WorkOutput, normalize,
@@ -113,7 +114,7 @@ def work_page(db, limit, offset, include_archived=False, q='', ref_kind=None, re
                  "series": "series_id", "sources": "source_id"}[ref_kind]
         stmt = stmt.where(t.works.c[field] == ref_id)
     ids = list(db.scalars(stmt.order_by(t.works.c.id).limit(limit).offset(offset)))
-    return [s.get_work(db, work_id) for work_id in ids]
+    return hydrate(db, ids)
 
 
 @router.get("/works", response_model=list[WorkOutput])

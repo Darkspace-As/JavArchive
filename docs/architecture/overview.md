@@ -25,3 +25,5 @@ v0.4.1 加入独立 Scheduler，数据库保存固定间隔计划；调度事务
 v0.4.2 新增字段级来源、锁定和合并冲突；后台入库通过合并服务，事务同时保存资料、来源、冲突、任务状态和游标。参见 metadata-merge.md。
 
 v0.4.3 新增 task_events、任务重试与取消、批量审核和只读数据质量 API，参见 task-reliability.md。
+
+v0.5.0 使用独立 catalog.search 查询层、PostgreSQL simple 全文 GIN、稳定分页和批量关系读取；保留旧 API 路径。见 search.md。
