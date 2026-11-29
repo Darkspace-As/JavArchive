@@ -5,6 +5,7 @@ import { useData } from '../hooks'
 import { Page, State } from '../components'
 import { ProvenancePanel } from './Review'
 import { PersonalPanel } from './PersonalPanel'
+import { useT } from '../i18n'
 import { AdvancedSearch, initialFilters, useSearch } from './AdvancedSearch'
 
 const emptyWork: WorkInput = {
@@ -15,6 +16,7 @@ const emptyWork: WorkInput = {
 type Filter = { kind: Kind; id: string; name: string }
 type Props = { filter?: Filter; clearFilter: () => void }
 export function Library({filter, clearFilter}: Props) {
+  const t=useT()
   const [draft, setDraft] = useState(initialFilters)
   const [applied, setApplied] = useState(initialFilters)
   const [page, setPage] = useState(0)
@@ -28,17 +30,17 @@ export function Library({filter, clearFilter}: Props) {
   const changed = () => { refresh(n => n+1); create(false); select(null) }
   if (creating) return <Page title="新增作品"><WorkEditor onClose={() => create(false)} onSaved={changed}/></Page>
   if (detail) return <WorkDetail id={detail} back={() => select(null)} changed={changed}/>
-  return <Page title="作品资料库" caption="浏览、搜索和维护独立资料。" action={<button className="primary" onClick={() => create(true)}>＋ 新增资料</button>}>
+  return <Page title="作品资料库" caption="浏览、搜索和维护独立资料。" action={<button className="primary" onClick={() => create(true)}>{t('＋ 新增资料')}</button>}>
     {filter && <p>关联筛选：{filter.name} <button onClick={() => {clearFilter(); setPage(0)}}>清除</button></p>}
     <AdvancedSearch draft={draft} change={setDraft} apply={f=>{setApplied(f);setPage(0)}}/>
-    <div className="toolbar"><span>{result?'匹配 '+result.total+' 条':'检索资料'}</span><button onClick={()=>setGrid(!grid)}>{grid?'列表视图':'网格视图'}</button></div>
+    <div className="toolbar"><span>{result?t('匹配 {n} 条',{n:result.total}):t('检索资料')}</span><button onClick={()=>setGrid(!grid)}>{t(grid?'列表视图':'网格视图')}</button></div>
     <State loading={loading} error={error} empty={data?.length === 0}>
       <div className={grid ? 'workgrid' : 'worklist'}>{data?.map(w => <button className="workcard" key={w.id} onClick={() => select(w.id)}>
         <span className="mono">{w.namespace} / {w.identifier}</span><strong>{w.title}</strong>
-        <small>{w.release_date || '日期未填写'}{w.archived ? ' · 已归档' : ''}</small>
+        <small>{w.release_date || t('日期未填写')}{w.archived ? ' · '+t('已归档') : ''}</small>
       </button>)}</div>
     </State>
-    <div className="toolbar"><button disabled={!page||loading} onClick={()=>setPage(n=>n-1)}>上一页</button><span>第 {page+1} 页 / {Math.max(1,Math.ceil((result?.total??0)/size))}</span><button disabled={loading||!result||(page+1)*size>=result.total} onClick={()=>setPage(n=>n+1)}>下一页</button></div>
+    <div className="toolbar"><button disabled={!page||loading} onClick={()=>setPage(n=>n-1)}>{t('上一页')}</button><span>第 {page+1} 页 / {Math.max(1,Math.ceil((result?.total??0)/size))}</span><button disabled={loading||!result||(page+1)*size>=result.total} onClick={()=>setPage(n=>n+1)}>{t('下一页')}</button></div>
   </Page>
 }
 function RefLabel({kind, id}: {kind: Kind; id: string}) {
@@ -46,6 +48,7 @@ function RefLabel({kind, id}: {kind: Kind; id: string}) {
   return <span>{r.data?.name ?? (r.error ? id : '…')}</span>
 }
 export function WorkDetail({id, back, changed}: {id: string; back: () => void; changed: () => void}) {
+  const t=useT()
   const {data: w, loading, error} = useData<Work>('/works/' + id)
   const history = useData<History[]>('/works/' + id + '/history')
   const [editing, edit] = useState(false)
@@ -57,7 +60,7 @@ export function WorkDetail({id, back, changed}: {id: string; back: () => void; c
     try { await api('/works/' + id + (w.archived ? '/restore' : ''), w.archived ? 'POST' : 'DELETE'); changed() }
     catch(e) { setIssue(errorText(e)) } finally {setBusy(false)}
   }
-  return <Page title={w?.title ?? '作品详情'} action={<button onClick={back}>返回资料库</button>}>
+  return <Page title={w?.title ?? '作品详情'} action={<button onClick={back}>{t('返回资料库')}</button>}>
     <State loading={loading} error={error}>
       {w && (editing ? <WorkEditor initial={w} onClose={() => edit(false)} onSaved={changed}/> : <>
         <div className="panel"><div className="toolbar"><span className="mono">{w.namespace} / {w.identifier}</span>
@@ -71,7 +74,7 @@ export function WorkDetail({id, back, changed}: {id: string; back: () => void; c
           <dt>来源记录</dt><dd>{w.source_reference || '—'}</dd></dl></div>
         <PersonalPanel workId={id}/>
         <ProvenancePanel workId={id} archived={w.archived}/>
-        <h2>修改历史</h2><State loading={history.loading} error={history.error} empty={history.data?.length===0}>
+        <h2>{t('修改历史')}</h2><State loading={history.loading} error={history.error} empty={history.data?.length===0}>
           {history.data?.map(item => <details className="panel" key={item.id}><summary>{item.action} · {new Date(item.created_at).toLocaleString()}</summary>
             <pre>{JSON.stringify(item.snapshot,null,2)}</pre></details>)}</State>
       </>)}

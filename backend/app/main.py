@@ -15,7 +15,7 @@ from app.api.quality import router as quality_router
 from app.api.search import router as search_router
 from app.api.personal import router as personal_router
 
-app = FastAPI(title="JavArchive", version="0.6.0", docs_url="/api/docs",
+app = FastAPI(title="JavArchive", version="0.7.0", docs_url="/api/docs",
               redoc_url=None, openapi_url="/api/openapi.json")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 app.include_router(router, prefix="/api/v1", tags=["system"])

@@ -29,3 +29,5 @@ v0.4.3 新增 task_events、任务重试与取消、批量审核和只读数据�
 v0.5.0 使用独立 catalog.search 查询层、PostgreSQL simple 全文 GIN、稳定分页和批量关系读取；保留旧 API 路径。见 search.md。
 
 v0.6.0 新增独立 personal 模块与表，不参与来源合并或插件数据模型。单管理员工作区使用作品 UUID 和关系外键保存个人资料，详见 personal.md。
+
+v0.7.0 前端增加响应式导航、PWA 静态离线提示与局部国际化，不变更数据库或业务 API。见 mobile-pwa.md。
