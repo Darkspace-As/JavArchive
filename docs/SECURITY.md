@@ -50,3 +50,6 @@ Service Worker 只缓存固定公开 offline.html；不缓存应用 HTML、API �
 
 ## RC.4
 封面仅经管理员 JSON base64 主动导入合法授权的非露骨 PNG/JPEG，限制原始体积1MB、像素400万，重新编码 JPEG 并删除原始元数据，单作品一张；同源管理员 API 读取 no-store，不允许远端 URL、SVG、动画或 PWA 缓存。授权说明由管理员负责，不是内容审核。备份含封面数据。别名独立表与核心资料合并隔离。新增 Pillow 12.2.0 依赖，待 CI 安装和安全评估。pg_trgm 需数据库迁移角色具备扩展创建权限。
+
+## RC.5 插件边界
+离线执行容器 network_mode none、只读根、临时文件系统、非 root、cap_drop ALL、no-new-privileges、512MiB/64 PID/1 CPU；私有 socket 0600，API/Worker 只读挂载目录。子进程限制地址空间384MiB、64文件描述符、CPU、文件输出和15秒执行时间。Core 仍在发现阶段加载已审核安装包，故第三方安装包必须可信；审批绑定清单及发行包版本的指纹，不是签名/源码哈希，不保证恶意代码隔离。在线内置 feed 仍运行于可信进程。没有网页任意安装、任意网络权限或密钥仓库。禁止把 Token 写入插件配置。RC.5 隔离配置和回归尚待 CI。

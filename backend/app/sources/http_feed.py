@@ -154,7 +154,8 @@ class FeedPage(StrictModel):
 
 class AuthorizedFeed:
     manifest = Manifest(id=FEED_ID, name="Authorized JSON feed", version="1.0.0",
-                        kind="provider", description="Server-approved HTTPS JSON metadata feed")
+                        kind="provider", description="Server-approved HTTPS JSON metadata feed",
+                        permissions=["metadata:propose", "network:approved-feed"])
     config_model = FeedConfig
     input_model = ProviderRequest
     capabilities = ProviderCapabilities(modes=["incremental"], offline=False,

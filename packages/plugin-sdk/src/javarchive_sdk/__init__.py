@@ -21,8 +21,8 @@ class Manifest(StrictModel):
     min_core_version: str = Field(default="0.0.0", pattern=r"^\d{1,4}\.\d{1,4}\.\d{1,4}$")
     max_core_version_exclusive: str | None = Field(default=None, pattern=r"^\d{1,4}\.\d{1,4}\.\d{1,4}$")
     description: str = Field(max_length=500)
-    permissions: list[Literal["metadata:propose"]] = Field(
-        default_factory=lambda: ["metadata:propose"], max_length=1
+    permissions: list[Literal["metadata:propose", "network:approved-feed"]] = Field(
+        default_factory=lambda: ["metadata:propose"], max_length=2
     )
 
 

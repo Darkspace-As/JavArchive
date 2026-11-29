@@ -6,7 +6,7 @@
 
 独立、自托管、可扩展的资料数据库与个人管理工作区。
 
-`v1.0.0-rc.4` · Release candidate · Private project
+`v1.0.0-rc.5` · Release candidate · Private project
 
 [安装部署](docs/deployment/local.md) · [使用指南](docs/guide/user-guide.md) · [发布验收](docs/development/release-acceptance.md) · [更新记录](CHANGELOG.md)
 
@@ -16,7 +16,7 @@
 
 JavArchive 将结构化资料、检索、插件、任务调度和私人记录集中在同一工作区。无需依赖本地媒体文件。默认单管理员、仅本机访问。
 
-**当前状态：发布候选版本，不是正式稳定版。** RC.2 已通过完整 CI。RC.3 前端通过，后端与集成因预览命名冲突失败；RC.4 修正该问题并加入独立别名、私人封面与模糊检索，待本次 CI。真实外部接口、设备与私有 HTTPS 仍待验收。
+**当前状态：发布候选版本，不是正式稳定版。** RC.4 已通过完整 CI（含 10 万条性能测试），部分搜索延迟未达到目标。RC.5 加入版本审批、无网络离线执行容器及只读导出插件，本次 CI 待运行。真实外部来源、实机和私有 HTTPS 仍待验收。
 
 ## 功能
 
@@ -52,6 +52,10 @@ curl -f http://127.0.0.1:8080/api/v1/health
 ## 数据来源与自动更新
 
 内置 Synthetic catalog 是合成测试插件，不是真实网络来源。JSON importer、CSV/JSON 导入可接收合法持有的结构化资料。离线来源和经过服务器登记、明确授权的 JSON 来源可配置任务与固定间隔计划。在线来源每次读取一页（最多100条），成功后推进游标；默认关闭。不支持任意 URL、HTML 抓取、网站登录或绕过访问限制。参见 [授权 JSON 来源接入](docs/plugins/authorized-json-feed.md)。真实来源尚未登记或验证。
+
+## 插件安全
+
+离线插件使用独立无网络执行容器；第三方发行包须服务器审核安装，并在插件中心审批当前版本后启用。安装包仍为可信代码，发现阶段并非沙箱。在线内置来源使用既有受控进程。见 [插件管理](docs/plugins/operations.md)。
 
 ## 资料增强
 

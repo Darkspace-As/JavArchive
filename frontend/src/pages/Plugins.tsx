@@ -67,6 +67,11 @@ function PluginDetail({initial,back}:{initial:Plugin;back:()=>void}) {
       setResult(null);setNotice('配置已保存')
     } catch(e){setError(errorText(e))} finally{setBusy(false)}
   }
+  async function exportBatch(){
+    setBusy(true);setError('');setResult(null)
+    try{setResult(await api<Result>(root+'/export','POST',{limit:100,offset:0}));setNotice('已读取前100条未归档资料，可下载 JSON 输出')}
+    catch(e){setError(errorText(e))}finally{setBusy(false);refresh(n=>n+1)}
+  }
   async function run(mode:'preview'|'import') {
     if(p.source_only||!p.permission.approved)return
     if(mode==='import'&&!window.confirm('将插件本次输出导入资料库？重复编号将跳过。'))return
@@ -87,6 +92,7 @@ function PluginDetail({initial,back}:{initial:Plugin;back:()=>void}) {
     </div>
     <div className="panel form"><h2>执行插件</h2>
       {p.source_only&&<p>此插件仅能通过已授权来源配置运行，请前往数据采集中心。</p>}
+      {p.manifest.kind==='exporter'&&<button disabled={busy||!p.enabled||dirty} onClick={()=>void exportBatch()}>读取资料库前100条并导出</button>}
       <label>输入 JSON<textarea value={payload} onChange={e=>{setPayload(e.target.value);setResult(null)}} disabled={busy}/></label>
       <details><summary>输入规范</summary><pre>{JSON.stringify(p.input_schema,null,2)}</pre></details>
       <p>预览不写入资料库；导入会重新运行插件。当前仅适用可信插件与小批量资料。</p>

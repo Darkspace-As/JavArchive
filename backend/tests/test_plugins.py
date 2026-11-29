@@ -83,3 +83,43 @@ def test_compatibility():
     assert compatible(Manifest(**common))
     assert not compatible(Manifest(**common, min_core_version="2.0.0"))
     assert not compatible(Manifest(**common, max_core_version_exclusive="1.0.0"))
+
+
+def test_approval_version_binding(client, monkeypatch):
+    from app.plugins import registry
+    from javarchive_sdk import Manifest
+    from javarchive_official import JsonImporter
+
+    class Fixture(JsonImporter):
+        manifest = Manifest(id="fixture.approved", name="Fixture plugin", version="1.0.0",
+                            kind="importer", description="Synthetic fixture")
+
+    fixture = Fixture()
+    inventory = {**registry.inventory(), fixture.manifest.id: (fixture, "fixture-package", "1.0.0")}
+    monkeypatch.setattr(registry, "inventory", lambda: inventory)
+    root = "/api/v1/plugins/" + fixture.manifest.id
+    assert client.put(root+"/config", json={"enabled": True}).status_code == 409
+    fingerprint = registry.details(fixture)["fingerprint"]
+    assert client.put(root+"/approval", json={"approved": True, "fingerprint": "0"*64}).status_code == 409
+    result = client.put(root+"/approval", json={"approved": True, "fingerprint": fingerprint})
+    assert result.status_code == 200 and result.json()["permission"]["approved"]
+    assert not result.json()["enabled"]
+    assert client.put(root+"/config", json={"enabled": True}).status_code == 200
+    inventory[fixture.manifest.id] = (fixture, "fixture-package", "2.0.0")
+    assert client.post(root+"/run", json={"payload": {"works": []}}).status_code == 409
+    latest = registry.details(fixture)["fingerprint"]
+    assert client.put(root+"/approval", json={"approved": True, "fingerprint": latest}).status_code == 200
+    assert client.put(root+"/config", json={"enabled": True}).status_code == 200
+    revoked = client.put(root+"/approval", json={"approved": False, "fingerprint": latest})
+    assert revoked.status_code == 200 and not revoked.json()["permission"]["approved"]
+
+
+def test_export_existing_catalog(client):
+    root = "/api/v1/plugins/javarchive.json-exporter"
+    assert client.put(root+"/config", json={"enabled": True}).status_code == 200
+    assert client.post("/api/v1/works", json={"namespace": "fixture",
+                       "identifier": "existing", "title": "Synthetic existing"}).status_code == 201
+    result = client.post(root+"/export", json={"limit": 100})
+    assert result.status_code == 200, result.text
+    assert result.json()["works"][0]["identifier"] == "existing"
+    assert client.get("/api/v1/stats").json()["works"] == 1

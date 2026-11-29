@@ -19,7 +19,7 @@ from app.api.system import router as system_router
 from app.api.enrichment import router as enrichment_router
 from app.security.policy import policy
 
-app = FastAPI(title="JavArchive", version="1.0.0-rc.4", docs_url="/api/docs",
+app = FastAPI(title="JavArchive", version="1.0.0-rc.5", docs_url="/api/docs",
               redoc_url=None, openapi_url="/api/openapi.json")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(policy.hosts))
 app.include_router(router, prefix="/api/v1", tags=["system"])

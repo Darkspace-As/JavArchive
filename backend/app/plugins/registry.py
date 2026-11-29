@@ -18,7 +18,8 @@ BUILTINS = frozenset(("javarchive.synthetic", "javarchive.json-importer",
 def compatible(manifest):
     def version(value):
         return tuple(map(int, value.split(".")))
-    return (version(manifest.min_core_version) <= CORE_VERSION and
+    return (("network:approved-feed" not in manifest.permissions or manifest.id == FEED_ID)
+            and version(manifest.min_core_version) <= CORE_VERSION and
             (manifest.max_core_version_exclusive is None or
              CORE_VERSION < version(manifest.max_core_version_exclusive)))
 

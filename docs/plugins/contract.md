@@ -21,3 +21,6 @@ ProviderRequest 增加可选 cursor，PluginResult 增加可选 next_cursor（�
 
 ## RC.3
 内置 javarchive.authorized-json 为唯一新增在线 provider，由核心显式注册，不接受任意第三方网络插件。只从服务器登记的 HTTPS JSON 端点按别名读取；插件中心禁止直接运行，必须通过授权来源、预览或任务。SDK v1.2 既有游标契约保持不变。详见 authorized-json-feed.md。其他网络权限与隔离仍待 RC.5。
+
+## SDK 1.3 / RC.5
+Manifest 新增 min_core_version、max_core_version_exclusive（按目标核心 1.0.0 比较），kind 可为 exporter，network:approved-feed 仅内置授权 JSON provider 可声明；旧 Manifest 默认兼容。第三方安装版本的 manifest+发行包名/版本指纹须批准，版本变化令审批失效；内置插件保留默认信任但仍需启用。Exporter 输入 Records(works)，输出既有 PluginResult.works，禁止 import；核心 /plugins/{id}/export 分页读取最多100条未归档基础资料并传入插件，不包含私有记录、图片、别名或关联字典。不是完整备份。协议不提供数据库句柄或密钥。

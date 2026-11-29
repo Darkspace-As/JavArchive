@@ -88,7 +88,7 @@ class Normalizer:
 class JsonExporter:
     manifest = Manifest(id="javarchive.json-exporter", name="JSON metadata exporter", version="1.0.0",
                         kind="exporter", description="Produce a bounded JSON metadata export",
-                        min_core_version="1.0.0")
+                        min_core_version="1.0.0", permissions=[])
     config_model = Empty
     input_model = Records
 
