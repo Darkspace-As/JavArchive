@@ -1,3 +1,4 @@
+import { useT } from '../i18n'
 import { useState, useEffect } from 'react'
 import { api, errorText, query } from '../api'
 import { useData } from '../hooks'
@@ -9,6 +10,7 @@ type Task = {id:string;source_id:string;source_name:string;identifier:string|nul
   started_at:string|null;finished_at:string|null}
 const labels = {pending:'排队中',running:'执行中',succeeded:'已完成',failed:'失败',cancelled:'已取消'}
 export function Tasks() {
+  const t=useT()
   const [page,setPage]=useState(0),[status,setStatus]=useState(''),[rev,refresh]=useState(0)
   const [selected,setSelected]=useState<string|null>(null)
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
@@ -21,16 +23,16 @@ export function Tasks() {
     try{const result=await api<Task>('/tasks/'+t.id+'/'+kind,'POST',{});setNotice(kind==='cancel'?'任务已取消':'已提交新任务 '+result.id);refresh(n=>n+1)}
     catch(e){setError(errorText(e))}finally{setBusy(false)}
   }
-  return <Page title="后台任务中心" caption="任务由独立 Worker 执行，关闭网页不会中止已提交任务。支持离线插件与服务器批准的授权 JSON 来源。" action={<button onClick={()=>refresh(n=>n+1)}>刷新</button>}>
-    <div className="toolbar"><label>状态 <select value={status} onChange={e=>{setStatus(e.target.value);setPage(0);setSelected(null)}}><option value="">全部</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>
+  return <Page title="后台任务中心" caption="任务由独立 Worker 执行，关闭网页不会中止已提交任务。支持离线插件与服务器批准的授权 JSON 来源。" action={<button onClick={()=>refresh(n=>n+1)}>{t("刷新")}</button>}>
+    <div className="toolbar"><label>{t("状态")} <select value={status} onChange={e=>{setStatus(e.target.value);setPage(0);setSelected(null)}}><option value="">{t("全部")}</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>
     {error&&<p role="alert" className="error">{error}</p>}{notice&&<p role="status">{notice}</p>}
     <State loading={data.loading&&!data.data} error={data.error} empty={data.data?.length===0}>
       {data.data?.map(t=><div className="panel" key={t.id}><div className="toolbar"><strong>{t.source_name}</strong><span className="chip">{labels[t.status]}</span><small>{t.trigger==='scheduled'?'定时触发':'手动触发'}</small><button onClick={()=>setSelected(selected===t.id?null:t.id)}>{selected===t.id?'收起':'详情'}</button></div>
       <p>输出 {t.produced} · 新增 {t.created} · 更新 {t.updated} · 新冲突 {t.conflicts} · 跳过 {t.skipped} · 领取次数 {t.attempts}</p>
       <small>提交：{new Date(t.created_at).toLocaleString()}{t.status==='pending'?' · 最早运行 '+new Date(t.available_at).toLocaleString():''}</small>
       {t.error&&<p className="error" role="alert">{t.error_code} · {t.error}</p>}
-      <div className="toolbar">{(t.status==='pending'||t.status==='running')&&<button disabled={busy} onClick={()=>action(t,'cancel')}>尝试取消</button>}{(t.status==='failed'||t.status==='cancelled')&&<button disabled={busy} onClick={()=>action(t,'retry')}>重新提交</button>}</div>
-      {selected===t.id&&<><dl><dt>任务 ID</dt><dd className="mono">{t.id}</dd><dt>指定编号</dt><dd>{t.identifier??'—'}</dd><dt>开始</dt><dd>{t.started_at?new Date(t.started_at).toLocaleString():'—'}</dd><dt>结束</dt><dd>{t.finished_at?new Date(t.finished_at).toLocaleString():'—'}</dd><dt>原任务</dt><dd>{t.retry_of??'—'}</dd></dl><TaskLog id={t.id} revision={rev}/></>}</div>)}
+      <div className="toolbar">{(t.status==='pending'||t.status==='running')&&<button disabled={busy} onClick={()=>action(t,'cancel')}>{t("尝试取消")}</button>}{(t.status==='failed'||t.status==='cancelled')&&<button disabled={busy} onClick={()=>action(t,'retry')}>{t("重新提交")}</button>}</div>
+      {selected===t.id&&<><dl><dt>{t("任务 ID")}</dt><dd className="mono">{t.id}</dd><dt>{t("指定编号")}</dt><dd>{t.identifier??'—'}</dd><dt>{t("开始")}</dt><dd>{t.started_at?new Date(t.started_at).toLocaleString():'—'}</dd><dt>{t("结束")}</dt><dd>{t.finished_at?new Date(t.finished_at).toLocaleString():'—'}</dd><dt>{t("原任务")}</dt><dd>{t.retry_of??'—'}</dd></dl><TaskLog id={t.id} revision={rev}/></>}</div>)}
     </State><Pager page={page} size={size} count={data.data?.length??0} setPage={setPage}/>
   </Page>
 }
@@ -39,10 +41,11 @@ export function Tasks() {
 type EventRow={id:string;event:string;attempt:number;message:string;created_at:string}
 const eventLabels:Record<string,string>={queued:'已入队',claimed:'领取',reclaimed:'恢复领取',deferred:'等待间隔',retry_scheduled:'等待重试',failed:'失败',succeeded:'成功',cancelled:'取消'}
 function TaskLog({id,revision}:{id:string;revision:number}){
+  const t=useT()
   const [page,setPage]=useState(0)
   const size=30
   const state=useData<EventRow[]>('/tasks/'+id+'/events'+query({limit:size,offset:page*size}),revision)
-  return <div><h3>执行日志</h3><State loading={state.loading} error={state.error} empty={state.data?.length===0}>
+  return <div><h3>{t("执行日志")}</h3><State loading={state.loading} error={state.error} empty={state.data?.length===0}>
     {state.data?.map(e=><p key={e.id}>{new Date(e.created_at).toLocaleString()} · {eventLabels[e.event]??e.event} · 第 {e.attempt} 次 · {e.message}</p>)}
   </State><Pager page={page} size={size} count={state.data?.length??0} setPage={setPage}/></div>
 }

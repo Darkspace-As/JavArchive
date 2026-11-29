@@ -1,3 +1,4 @@
+import { useT } from '../i18n'
 import { useState } from 'react'
 import { api, errorText, query } from '../api'
 import { useData } from '../hooks'
@@ -13,6 +14,7 @@ const fieldNames:Record<string,string>={release_date:'发行日期',duration_min
 const blank:ProfileInput={name:'',plugin_id:'',enabled:false,authorized:false,authorization_note:'',mode:'full',fields:[],config:{},min_interval_seconds:60,priority:50,merge_policy:'fill_only'}
 
 export function SourceProfiles() {
+  const t=useT()
   const [page,setPage]=useState(0), [revision,refresh]=useState(0)
   const [editing,setEditing]=useState<Profile|'new'|null>(null)
   const size=30
@@ -20,18 +22,19 @@ export function SourceProfiles() {
   const profiles=useData<Profile[]>('/source-profiles'+query({limit:size,offset:page*size}),revision)
   const close=()=>{setEditing(null);refresh(n=>n+1)}
   if(editing!==null && providers.data) return <Editor key={editing==='new'?'new':editing.id} providers={providers.data} initial={editing==='new'?undefined:editing} close={close}/>
-  return <Page title="数据采集中心" caption="独立配置经过审核的数据来源。支持离线插件与服务器登记的授权 JSON 来源、后台导入、定时更新与增量同步。" action={<button className="primary" disabled={!providers.data?.length} onClick={()=>setEditing('new')}>＋ 新建来源</button>}>
-    <State loading={providers.loading} error={providers.error}><div className="panel"><h2>可用来源接口</h2>
+  return <Page title="数据采集中心" caption="独立配置经过审核的数据来源。支持离线插件与服务器登记的授权 JSON 来源、后台导入、定时更新与增量同步。" action={<button className="primary" disabled={!providers.data?.length} onClick={()=>setEditing('new')}>{t("＋ 新建来源")}</button>}>
+    <State loading={providers.loading} error={providers.error}><div className="panel"><h2>{t("可用来源接口")}</h2>
       {providers.data?.map(p=><p key={p.manifest.id}>{p.manifest.name} · {p.capabilities.modes.map(m=>modeNames[m]??m).join(' / ')} · {p.capabilities.offline?'离线':'授权 HTTPS'}</p>)}
-      <small>请先在插件中心启用对应插件，再配置来源；所有新来源默认关闭。</small></div></State>
+      <small>{t("请先在插件中心启用对应插件，再配置来源；所有新来源默认关闭。")}</small></div></State>
     <State loading={profiles.loading} error={profiles.error} empty={profiles.data?.length===0}>
-      {profiles.data?.map(p=><div className="panel" key={p.id}><div className="toolbar"><strong>{p.name}</strong><span className="chip">{p.enabled?'已启用':'已停用'}</span><button onClick={()=>setEditing(p)}>配置与预览</button></div>
+      {profiles.data?.map(p=><div className="panel" key={p.id}><div className="toolbar"><strong>{p.name}</strong><span className="chip">{p.enabled?'已启用':'已停用'}</span><button onClick={()=>setEditing(p)}>{t("配置与预览")}</button></div>
         <p>{p.plugin_id} · {modeNames[p.mode]??p.mode} · 间隔 {p.min_interval_seconds} 秒</p>
         <small>最近预览：{p.last_preview_at?new Date(p.last_preview_at).toLocaleString():'尚未运行'} · {p.last_status??'—'}</small></div>)}
     </State><Pager page={page} size={size} count={profiles.data?.length??0} setPage={setPage}/>
   </Page>
 }
 function Editor({providers,initial,close}:{providers:Provider[];initial?:Profile;close:()=>void}) {
+  const t=useT()
   const [saved,setSaved]=useState(initial)
   const [form,setForm]=useState<ProfileInput>(initial?{
     name:initial.name,plugin_id:initial.plugin_id,enabled:initial.enabled,authorized:initial.authorized,
@@ -74,31 +77,31 @@ function Editor({providers,initial,close}:{providers:Provider[];initial?:Profile
       setNotice('任务已提交：'+t.id+'，请在后台任务中心查看。')
     }catch(e){setError(errorText(e))}finally{setBusy(false)}
   }
-  return <Page title={saved?'配置来源':'新建来源'} caption="仅使用已审核插件和服务器批准的来源" action={<button onClick={close}>返回</button>}>
+  return <Page title={saved?'配置来源':'新建来源'} caption="仅使用已审核插件和服务器批准的来源" action={<button onClick={close}>{t("返回")}</button>}>
     <form className="panel form" onSubmit={e=>{e.preventDefault();void save()}}>
-      <label>来源名称<input required maxLength={250} value={form.name} onChange={e=>change({name:e.target.value})}/></label>
-      <label>来源插件<select value={form.plugin_id} onChange={e=>{const p=providers.find(x=>x.manifest.id===e.target.value);change({plugin_id:e.target.value,mode:p?.capabilities.modes[0]??'full',fields:[],enabled:false,authorized:false,authorization_note:'',min_interval_seconds:p?.capabilities.offline===false?Math.max(60,form.min_interval_seconds):form.min_interval_seconds});setConfig(JSON.stringify(p?.feed_aliases?.length?{feed:p.feed_aliases[0]}:{},null,2))}}>
-        {!provider&&<option value={form.plugin_id}>当前插件不可用</option>}{providers.map(p=><option key={p.manifest.id} value={p.manifest.id}>{p.manifest.name}</option>)}</select></label>
-      <label>采集模式<select value={form.mode} onChange={e=>change({mode:e.target.value})}>{provider?.capabilities.modes.map(m=><option key={m} value={m}>{modeNames[m]??m}</option>)}</select></label>
-      <fieldset><legend>字段选择</legend><p>编号、命名空间和名称必选；其他字段按插件支持范围配置。</p>
+      <label>{t("来源名称")}<input required maxLength={250} value={form.name} onChange={e=>change({name:e.target.value})}/></label>
+      <label>{t("来源插件")}<select value={form.plugin_id} onChange={e=>{const p=providers.find(x=>x.manifest.id===e.target.value);change({plugin_id:e.target.value,mode:p?.capabilities.modes[0]??'full',fields:[],enabled:false,authorized:false,authorization_note:'',min_interval_seconds:p?.capabilities.offline===false?Math.max(60,form.min_interval_seconds):form.min_interval_seconds});setConfig(JSON.stringify(p?.feed_aliases?.length?{feed:p.feed_aliases[0]}:{},null,2))}}>
+        {!provider&&<option value={form.plugin_id}>{t("当前插件不可用")}</option>}{providers.map(p=><option key={p.manifest.id} value={p.manifest.id}>{p.manifest.name}</option>)}</select></label>
+      <label>{t("采集模式")}<select value={form.mode} onChange={e=>change({mode:e.target.value})}>{provider?.capabilities.modes.map(m=><option key={m} value={m}>{modeNames[m]??m}</option>)}</select></label>
+      <fieldset><legend>{t("字段选择")}</legend><p>{t("编号、命名空间和名称必选；其他字段按插件支持范围配置。")}</p>
       {provider?.capabilities.fields.map(field=><label key={field} className="inline"><input type="checkbox" checked={form.fields.includes(field)} onChange={e=>change({fields:e.target.checked?[...form.fields,field]:form.fields.filter(x=>x!==field)})}/>{fieldNames[field]??field}</label>)}</fieldset>
-      <label>来源优先级（0–100，越大越高）<input type="number" min={0} max={100} step={1} required value={form.priority} onChange={e=>change({priority:Number(e.target.value)})}/></label>
-      <label>合并策略<select value={form.merge_policy} onChange={e=>change({merge_policy:e.target.value as ProfileInput['merge_policy']})}><option value="fill_only">仅补全（推荐）</option><option value="priority">按优先级更新</option></select></label>
-      <small>两种策略均保护锁定字段；优先级按字段上次写入时记录的值比较，不自动回溯更新。</small>
-      <label>来源最小执行间隔（秒）<input type="number" min={provider?.capabilities.offline===false?60:15} max={86400} required value={form.min_interval_seconds} onChange={e=>change({min_interval_seconds:Number(e.target.value)})}/></label>
-      <label>插件参数 JSON（不要填写密钥）<textarea value={config} onChange={e=>{setConfig(e.target.value);setDirty(true);setResult(null)}}/></label>
-      {provider?.feed_aliases?.length? <p>服务器已登记来源代号：{provider.feed_aliases.join('、')}。配置示例：<code>{JSON.stringify({feed:provider.feed_aliases[0]})}</code>；不可填写任意网址。</p>:null}
-      {provider&&<details><summary>参数规范</summary><pre>{JSON.stringify(provider.config_schema,null,2)}</pre></details>}
-      <label className="inline"><input type="checkbox" checked={form.authorized} onChange={e=>change({authorized:e.target.checked,...(!e.target.checked?{enabled:false}:{})})}/>确认有权使用该来源资料</label>
-      <label>授权说明<input maxLength={500} value={form.authorization_note} onChange={e=>change({authorization_note:e.target.value})}/></label>
-      <label className="inline"><input type="checkbox" checked={form.enabled} disabled={!form.authorized} onChange={e=>change({enabled:e.target.checked})}/>启用来源</label>
-      <button className="primary" disabled={busy||!provider}>保存配置</button>
+      <label>{t("来源优先级（0–100，越大越高）")}<input type="number" min={0} max={100} step={1} required value={form.priority} onChange={e=>change({priority:Number(e.target.value)})}/></label>
+      <label>{t("合并策略")}<select value={form.merge_policy} onChange={e=>change({merge_policy:e.target.value as ProfileInput['merge_policy']})}><option value="fill_only">{t("仅补全（推荐）")}</option><option value="priority">{t("按优先级更新")}</option></select></label>
+      <small>{t("两种策略均保护锁定字段；优先级按字段上次写入时记录的值比较，不自动回溯更新。")}</small>
+      <label>{t("来源最小执行间隔（秒）")}<input type="number" min={provider?.capabilities.offline===false?60:15} max={86400} required value={form.min_interval_seconds} onChange={e=>change({min_interval_seconds:Number(e.target.value)})}/></label>
+      <label>{t("插件参数 JSON（不要填写密钥）")}<textarea value={config} onChange={e=>{setConfig(e.target.value);setDirty(true);setResult(null)}}/></label>
+      {provider?.feed_aliases?.length? <p>服务器已登记来源代号：{provider.feed_aliases.join('、')}。配置示例：<code>{JSON.stringify({feed:provider.feed_aliases[0]})}</code>{t("；不可填写任意网址。")}</p>:null}
+      {provider&&<details><summary>{t("参数规范")}</summary><pre>{JSON.stringify(provider.config_schema,null,2)}</pre></details>}
+      <label className="inline"><input type="checkbox" checked={form.authorized} onChange={e=>change({authorized:e.target.checked,...(!e.target.checked?{enabled:false}:{})})}/>{t("确认有权使用该来源资料")}</label>
+      <label>{t("授权说明")}<input maxLength={500} value={form.authorization_note} onChange={e=>change({authorization_note:e.target.value})}/></label>
+      <label className="inline"><input type="checkbox" checked={form.enabled} disabled={!form.authorized} onChange={e=>change({enabled:e.target.checked})}/>{t("启用来源")}</label>
+      <button className="primary" disabled={busy||!provider}>{t("保存配置")}</button>
     </form>
     {saved&&<SchedulePanel key={saved.id} sourceId={saved.id} mode={saved.mode} sourceEnabled={saved.enabled} dirty={dirty} minInterval={saved.min_interval_seconds}/>}
-    <div className="panel form"><h2>连接验证与数据预览</h2><p>在线来源预览将发起受限 HTTPS 请求；离线来源仅为本地试运行。启用来源及插件、保存配置后可预览。</p>
-      {saved?.mode==='lookup'&&<label>指定编号<input maxLength={160} value={identifier} onChange={e=>setIdentifier(e.target.value)}/></label>}
-      <div className="toolbar"><button disabled={busy||dirty||!saved?.enabled||(saved.mode==='lookup'&&!identifier.trim())} onClick={preview}>测试并预览</button>
-      <button className="primary" disabled={busy||dirty||!saved?.enabled||(saved.mode==='lookup'&&!identifier.trim())} onClick={enqueue}>提交后台导入</button></div>
+    <div className="panel form"><h2>{t("连接验证与数据预览")}</h2><p>{t("在线来源预览将发起受限 HTTPS 请求；离线来源仅为本地试运行。启用来源及插件、保存配置后可预览。")}</p>
+      {saved?.mode==='lookup'&&<label>{t("指定编号")}<input maxLength={160} value={identifier} onChange={e=>setIdentifier(e.target.value)}/></label>}
+      <div className="toolbar"><button disabled={busy||dirty||!saved?.enabled||(saved.mode==='lookup'&&!identifier.trim())} onClick={preview}>{t("测试并预览")}</button>
+      <button className="primary" disabled={busy||dirty||!saved?.enabled||(saved.mode==='lookup'&&!identifier.trim())} onClick={enqueue}>{t("提交后台导入")}</button></div>
       {saved?.mode==='incremental'&&<small>最近读取的已保存游标：{saved.sync_cursor??'尚未同步'}；预览不推进游标，配置变化后可能重新同步。</small>}
       {saved?.last_preview_at&&<small>最近预览：{new Date(saved.last_preview_at).toLocaleString()} · {saved.last_status}</small>}
       {notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="error">{error}</p>}

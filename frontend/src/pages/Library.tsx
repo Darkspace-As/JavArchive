@@ -33,7 +33,7 @@ export function Library({filter, clearFilter}: Props) {
   if (creating) return <Page title="新增作品"><WorkEditor onClose={() => create(false)} onSaved={changed}/></Page>
   if (detail) return <WorkDetail id={detail} back={() => select(null)} changed={changed}/>
   return <Page title="作品资料库" caption="浏览、搜索和维护独立资料。" action={<button className="primary" onClick={() => create(true)}>{t('＋ 新增资料')}</button>}>
-    {filter && <p>关联筛选：{filter.name} <button onClick={() => {clearFilter(); setPage(0)}}>清除</button></p>}
+    {filter && <p>关联筛选：{filter.name} <button onClick={() => {clearFilter(); setPage(0)}}>{t("清除")}</button></p>}
     <AdvancedSearch draft={draft} change={setDraft} apply={f=>{setApplied(f);setPage(0)}}/>
     <div className="toolbar"><span>{result?t('匹配 {n} 条',{n:result.total}):t('检索资料')}</span><button onClick={()=>setGrid(!grid)}>{t(grid?'列表视图':'网格视图')}</button></div>
     <State loading={loading} error={error} empty={data?.length === 0}>
@@ -66,14 +66,14 @@ export function WorkDetail({id, back, changed}: {id: string; back: () => void; c
     <State loading={loading} error={error}>
       {w && (editing ? <WorkEditor initial={w} onClose={() => edit(false)} onSaved={changed}/> : <>
         <div className="panel"><div className="toolbar"><span className="mono">{w.namespace} / {w.identifier}</span>
-          {!w.archived && <button onClick={() => edit(true)}>编辑</button>}<button disabled={busy} onClick={archive}>{w.archived ? '恢复' : '归档'}</button></div>
+          {!w.archived && <button onClick={() => edit(true)}>{t("编辑")}</button>}<button disabled={busy} onClick={archive}>{w.archived ? '恢复' : '归档'}</button></div>
           {issue && <p className="error">{issue}</p>}
-          <dl><dt>发行日期</dt><dd>{w.release_date || '—'}</dd><dt>时长（分钟）</dt><dd>{w.duration_minutes ?? '—'}</dd>
-          <dt>说明</dt><dd className="preserve">{w.description || '—'}</dd>
+          <dl><dt>{t("发行日期")}</dt><dd>{w.release_date || '—'}</dd><dt>{t("时长（分钟）")}</dt><dd>{w.duration_minutes ?? '—'}</dd>
+          <dt>{t("说明")}</dt><dd className="preserve">{w.description || '—'}</dd>
           {([['studios',w.studio_id],['publishers',w.publisher_id],['series',w.series_id],['sources',w.source_id]] as [Kind,string|null][]).map(([kind,rid]) => <div className="dlrow" key={kind}><dt>{kinds[kind]}</dt><dd>{rid ? <RefLabel kind={kind} id={rid}/> : '—'}</dd></div>)}
-          <dt>人员</dt><dd>{w.people_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="people" id={rid}/></span>)}</dd>
-          <dt>分类</dt><dd>{w.tag_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="tags" id={rid}/></span>)}</dd>
-          <dt>来源记录</dt><dd>{w.source_reference || '—'}</dd></dl></div>
+          <dt>{t("人员")}</dt><dd>{w.people_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="people" id={rid}/></span>)}</dd>
+          <dt>{t("分类")}</dt><dd>{w.tag_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="tags" id={rid}/></span>)}</dd>
+          <dt>{t("来源记录")}</dt><dd>{w.source_reference || '—'}</dd></dl></div>
         <CoverPanel key={id} id={id}/>
         <AliasPanel key={id} kind="works" id={id}/>
         <PersonalPanel workId={id}/>
@@ -88,20 +88,23 @@ export function WorkDetail({id, back, changed}: {id: string; back: () => void; c
 function ReferenceField({kind, value, onChange, multiple=false}: {
   kind: Kind; value: string[]; onChange: (v: string[]) => void; multiple?: boolean
 }) {
+  const t=useT()
+
   const [q,setQ] = useState('')
   const {data, error, loading} = useData<Ref[]>('/references/' + kind + query({q,limit:100}))
   const [selected,setSelected] = useState('')
   return <fieldset><legend>{kinds[kind]}</legend>
-    <div className="toolbar"><input aria-label={'搜索'+kinds[kind]} placeholder="搜索字典" value={q} maxLength={250} onChange={e=>{setQ(e.target.value);setSelected('')}}/>
-      <select aria-label={'选择'+kinds[kind]} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">选择已有资料</option>
+    <div className="toolbar"><input aria-label={'搜索'+kinds[kind]} placeholder={t("搜索字典")} value={q} maxLength={250} onChange={e=>{setQ(e.target.value);setSelected('')}}/>
+      <select aria-label={'选择'+kinds[kind]} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">{t("选择已有资料")}</option>
         {data?.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
-      <button type="button" disabled={!selected || loading} onClick={()=>{onChange(multiple ? [...new Set([...value,selected])] : [selected]);setSelected('')}}>关联</button></div>
+      <button type="button" disabled={!selected || loading} onClick={()=>{onChange(multiple ? [...new Set([...value,selected])] : [selected]);setSelected('')}}>{t("关联")}</button></div>
     {error && <small className="error">{error}</small>}
-    {value.map(id=><span className="chip" key={id}><RefLabel kind={kind} id={id}/> <button type="button" onClick={()=>onChange(value.filter(v=>v!==id))} aria-label="移除关联">×</button></span>)}
-    <small>每次显示前 100 条，可搜索缩小范围。请先在字典页创建所需资料。</small>
+    {value.map(id=><span className="chip" key={id}><RefLabel kind={kind} id={id}/> <button type="button" onClick={()=>onChange(value.filter(v=>v!==id))} aria-label={t("移除关联")}>×</button></span>)}
+    <small>{t("每次显示前 100 条，可搜索缩小范围。请先在字典页创建所需资料。")}</small>
   </fieldset>
 }
 function WorkEditor({initial,onClose,onSaved}: {initial?: Work; onClose: ()=>void; onSaved: ()=>void}) {
+  const t=useT()
   const [v,setV] = useState<WorkInput>(() => initial ? Object.fromEntries(
     Object.keys(emptyWork).map(key => [key,initial[key as keyof WorkInput]])) as WorkInput : {...emptyWork})
   const [issue,setIssue] = useState(''); const [busy,setBusy] = useState(false)
@@ -109,18 +112,18 @@ function WorkEditor({initial,onClose,onSaved}: {initial?: Work; onClose: ()=>voi
   return <form className="panel form" onSubmit={async e=>{e.preventDefault();setBusy(true);setIssue('')
     try {await api('/works'+(initial?'/'+initial.id:''),initial?'PUT':'POST',v);onSaved()}
     catch(e){setIssue(errorText(e))} finally{setBusy(false)}}}>
-    <label>命名空间<input required maxLength={80} value={v.namespace} onChange={e=>field('namespace',e.target.value)}/></label>
-    <label>编号<input required maxLength={160} value={v.identifier} onChange={e=>field('identifier',e.target.value)}/></label>
-    <label>作品名称<input required maxLength={500} value={v.title} onChange={e=>field('title',e.target.value)}/></label>
-    <label>发行日期<input type="date" value={v.release_date??''} onChange={e=>field('release_date',e.target.value||null)}/></label>
-    <label>时长（分钟）<input type="number" min={1} max={100000} value={v.duration_minutes??''} onChange={e=>field('duration_minutes',e.target.value?Number(e.target.value):null)}/></label>
-    <label>说明<textarea maxLength={20000} value={v.description??''} onChange={e=>field('description',e.target.value||null)}/></label>
+    <label>{t("命名空间")}<input required maxLength={80} value={v.namespace} onChange={e=>field('namespace',e.target.value)}/></label>
+    <label>{t("编号")}<input required maxLength={160} value={v.identifier} onChange={e=>field('identifier',e.target.value)}/></label>
+    <label>{t("作品名称")}<input required maxLength={500} value={v.title} onChange={e=>field('title',e.target.value)}/></label>
+    <label>{t("发行日期")}<input type="date" value={v.release_date??''} onChange={e=>field('release_date',e.target.value||null)}/></label>
+    <label>{t("时长（分钟）")}<input type="number" min={1} max={100000} value={v.duration_minutes??''} onChange={e=>field('duration_minutes',e.target.value?Number(e.target.value):null)}/></label>
+    <label>{t("说明")}<textarea maxLength={20000} value={v.description??''} onChange={e=>field('description',e.target.value||null)}/></label>
     {([['studios','studio_id'],['publishers','publisher_id'],['series','series_id'],['sources','source_id']] as const).map(([kind,key])=>
       <ReferenceField key={kind} kind={kind} value={v[key]?[v[key]!]:[]} onChange={ids=>field(key,ids[0]??null)}/>)}
     <ReferenceField kind="people" multiple value={v.people_ids} onChange={ids=>field('people_ids',ids)}/>
     <ReferenceField kind="tags" multiple value={v.tag_ids} onChange={ids=>field('tag_ids',ids)}/>
-    <label>来源记录<input maxLength={500} value={v.source_reference??''} onChange={e=>field('source_reference',e.target.value||null)}/></label>
+    <label>{t("来源记录")}<input maxLength={500} value={v.source_reference??''} onChange={e=>field('source_reference',e.target.value||null)}/></label>
     {issue && <p role="alert" className="error">{issue}</p>}
-    <div className="toolbar"><button className="primary" disabled={busy}>保存</button><button type="button" onClick={onClose}>取消</button></div>
+    <div className="toolbar"><button className="primary" disabled={busy}>{t("保存")}</button><button type="button" onClick={onClose}>{t("取消")}</button></div>
   </form>
 }
