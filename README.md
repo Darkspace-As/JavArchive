@@ -6,7 +6,7 @@
 
 独立、自托管、可扩展的资料数据库与个人管理工作区。
 
-`v1.0.0-rc.1` · Release candidate · Private project
+`v1.0.0-rc.2` · Release candidate · Private project
 
 [安装部署](docs/deployment/local.md) · [使用指南](docs/guide/user-guide.md) · [发布验收](docs/development/release-acceptance.md) · [更新记录](CHANGELOG.md)
 
@@ -16,7 +16,7 @@
 
 JavArchive 将结构化资料、检索、插件、任务调度和私人记录集中在同一工作区。无需依赖本地媒体文件。默认单管理员、仅本机访问。
 
-**当前状态：发布候选版本，不是正式稳定版。** 已有完整功能模块代码及部分隔离测试记录；完整构建、真实 PostgreSQL 迁移和恢复、设备、私有 HTTPS、授权在线来源仍需要实际验收。现有来源仅支持可信离线插件及手动授权数据导入，尚不能自动从指定在线站点采集。不要将架构存在等同于网站接通。
+**当前状态：发布候选版本，不是正式稳定版。** RC.1 已通过 GitHub Actions 完整构建、隔离 Compose 运行、PostgreSQL 新库迁移与恢复演练；RC.2 新增检查待运行。真实设备、私有 HTTPS、授权在线来源仍需验收。现有来源仅支持可信离线插件及手动授权数据导入，尚不能自动从指定在线站点采集。不要将架构存在等同于网站接通。
 
 ## 功能
 
@@ -88,6 +88,7 @@ JavArchive/
 | [架构](docs/architecture/overview.md) | 组件与职责 |
 | [插件契约](docs/plugins/contract.md) | SDK 扩展 |
 | [发布验收](docs/development/release-acceptance.md) | 真实测试结果、发布阻塞项 |
+| [完善专项计划](docs/development/stabilization-roadmap.md) | RC.2–RC.9 开发与放行标准 |
 | [路线图](docs/ROADMAP.md) | 版本目标与验收 |
 | [开发日志](docs/devlog/) | 每阶段独立记录 |
 | [更新记录](CHANGELOG.md) | 版本变更 |

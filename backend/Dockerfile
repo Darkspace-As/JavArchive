@@ -4,10 +4,11 @@ WORKDIR /app
 COPY packages/plugin-sdk /tmp/plugin-sdk
 COPY plugins/official/metadata-tools /tmp/metadata-tools
 COPY backend/pyproject.toml .
+COPY backend/constraints-ci.txt ./constraints-ci.txt
 COPY backend/app ./app
 COPY backend/alembic.ini .
 COPY backend/migrations ./migrations
-RUN pip install --no-cache-dir /tmp/plugin-sdk /tmp/metadata-tools . && useradd --create-home --uid 10001 appuser
+RUN pip install --no-cache-dir -c constraints-ci.txt /tmp/plugin-sdk /tmp/metadata-tools . && useradd --create-home --uid 10001 appuser
 USER appuser
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

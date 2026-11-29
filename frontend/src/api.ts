@@ -16,13 +16,13 @@ export type Work = WorkInput & {
 export type History = { id: string; action: string; snapshot: Work; created_at: string }
 export type Identity = { username: string }
 
-export async function api<T>(path: string, method = 'GET', body?: unknown, csv = false): Promise<T> {
+export async function api<T>(path: string, method = 'GET', body?: unknown, csv = false, signal?: AbortSignal): Promise<T> {
   const res = await fetch('/api/v1' + path, {
-    method, credentials: 'same-origin', cache: 'no-store',
+    method, credentials: 'same-origin', cache: 'no-store', signal,
     headers: body === undefined ? {} : { 'Content-Type': csv ? 'text/csv' : 'application/json' },
     body: body === undefined ? undefined : csv ? String(body) : JSON.stringify(body),
   })
-  if (res.status === 401 && path !== '/auth/login' && path !== '/auth/me') {
+  if (!signal?.aborted && res.status === 401 && path !== '/auth/login' && path !== '/auth/me') {
     window.dispatchEvent(new Event('session-expired'))
   }
   if (!res.ok) {

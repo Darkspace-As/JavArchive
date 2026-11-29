@@ -1,26 +1,26 @@
 # v1.0.0 正式发布验收
 
-当前候选：v1.0.0-rc.1。基线 v0.8.0 commit b08ef1c528c0218e8d2937775ba57f6f1cb5f488。仅确认候选代码、静态一致性与已记录的局部测试，不宣称全量运行成功。
+当前候选：v1.0.0-rc.2。基线 v0.8.0 commit b08ef1c528c0218e8d2937775ba57f6f1cb5f488。仅确认候选代码、静态一致性与已记录的局部测试，不宣称全量运行成功。
 
 | 验收项目 | 当前结论 |
 |---|---|
 | 11 个迁移的 revision/down_revision 链 | 已读取实际文件，链连续；未执行真实迁移 |
 | 版本一致性及 Python 语法检查 | 候选六个版本文件已核对一致；全仓库语法检查需在完整 checkout 运行 |
 | 请求验证错误脱敏 | 最小 FastAPI 应用三个请求检查通过；仓库认证回归待 CI |
-| 既有后端 pytest、ruff | CI 已配置，未取得运行结果 |
-| 前端 TypeScript/Vite、Node tests | CI 已配置，未取得完整构建结果 |
-| PostgreSQL/Compose 全链路 | 待运行 |
-| 任务定时、增量、合并、个人保护 | 合成 smoke 已编写，待运行 |
-| 实际 pg_dump / pg_restore 演练 | CI 已编写，待运行 |
+| 既有后端 pytest、ruff | RC.1 CI 39 项通过，ruff 通过；RC.2 待验收 |
+| 前端 TypeScript/Vite、Node tests | RC.1 CI 通过；RC.2 待验收 |
+| PostgreSQL/Compose 全链路 | RC.1 隔离 CI 通过；RC.2 新增旧库升级演练待运行 |
+| 任务定时、增量、合并、个人保护 | RC.1 合成 smoke 通过；RC.2 待验收 |
+| 实际 pg_dump / pg_restore 演练 | RC.1 CI 恢复演练通过；RC.2 待验收 |
 | 真实授权在线来源 | 未接入；没有已确认的目标和授权访问方式 |
 | PostgreSQL 10万条性能 | 基准脚本存在，待运行 |
 | iPhone/iPad 与浏览器、私有 HTTPS | 待真实设备验收 |
 | 国际化 | 部分覆盖，未完整 |
 | 插件隔离、备份加密和自动升级 | 非完整沙箱；备份未内建加密；无自动回滚 |
-| 源码候选打包 | CI 依赖三个测试作业；未取得产物 |
+| 源码候选打包 | RC.1 CI 产物已生成（artifact 15292449233）；RC.2 待验收 |
 | 正式 tag、Release、镜像 | 未发布 |
 
-GitHub 的提交状态查询返回空列表，工作流查询限 PR 触发的运行，不能证明 push CI 通过或失败。执行环境缺少 Docker/PostgreSQL 与完整前端依赖，不能在当前环境完成上述验收。
+已通过 GitHub Actions run 46218446175 的作业及实际日志核实 RC.1 四项作业成功，后端 39 passed，备份工具 4 passed，前端生产构建及 Compose 恢复演练通过。RC.2 新增检查尚未运行；本地环境无 Docker/PostgreSQL。真实来源、实机、私有 HTTPS 和生产性能仍未验证。
 
 ## 放行流程
 
