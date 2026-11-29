@@ -45,17 +45,17 @@ def summary(db: DB):
 @router.get("/missing")
 def missing_records(db: DB, field: Missing, limit: int = Query(30, ge=1, le=100),
                     offset: int = Query(0, ge=0)):
-    return db.execute(sa.select(t.works.c.id, t.works.c.title,
+    return [dict(row) for row in db.execute(sa.select(t.works.c.id, t.works.c.title,
                       t.work_identifiers.c.namespace, t.work_identifiers.c.value.label("identifier"))
                       .select_from(t.works.join(t.work_identifiers, t.works.c.id == t.work_identifiers.c.work_id))
                       .where(active(), missing(field))
-                      .order_by(t.works.c.id).limit(limit).offset(offset)).mappings().all()
+                      .order_by(t.works.c.id).limit(limit).offset(offset)).mappings()]
 
 
 @router.get("/duplicates")
 def duplicates(db: DB, limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0)):
-    return db.execute(duplicate_groups().order_by(t.work_identifiers.c.value)
-                      .limit(limit).offset(offset)).mappings().all()
+    return [dict(row) for row in db.execute(duplicate_groups().order_by(t.work_identifiers.c.value)
+                      .limit(limit).offset(offset)).mappings()]
 
 
 @router.get("/collection")

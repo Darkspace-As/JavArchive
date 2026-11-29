@@ -1,4 +1,5 @@
 """Run ONLY inside disposable CI Compose project, after synthetic catalog smoke."""
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -6,6 +7,9 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import backup
+
+if os.getenv('JAVARCHIVE_CI_SMOKE') != '1' or not os.getenv('POSTGRES_DB', '').endswith('_ci_test'):
+    raise SystemExit('Refusing backup smoke outside disposable CI database')
 
 with tempfile.TemporaryDirectory() as directory:
     folder = backup.create(Path(directory) / "private")

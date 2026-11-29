@@ -4,6 +4,9 @@ import os
 import http.cookiejar
 import urllib.request
 
+if os.getenv('JAVARCHIVE_CI_SMOKE') != '1' or not os.getenv('POSTGRES_DB', '').endswith('_ci_test'):
+    raise SystemExit('Refusing to run outside the explicitly configured disposable CI database')
+
 BASE = "http://127.0.0.1:8080/api/v1"
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
@@ -163,3 +166,8 @@ assert call('/personal/summary')['favorites'] == 1
 assert len(call('/personal/collections/' + folder['id'] + '/items')) == 1
 assert call('/personal/export')['records'][0]['note'] == 'Synthetic personal note'
 assert call('/stats')['works'] == 9
+
+system = call('/system/status')
+assert system['database'] == 'connected'
+assert all(s['status'] == 'recent' for s in system['services'].values()), system
+assert any(e['event'] == 'login_success' for e in call('/system/security-events'))

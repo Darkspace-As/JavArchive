@@ -17,6 +17,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -e ../packages/plugin-sdk -e ../plugins/official/metadata-tools -e '.[dev]'
+      - run: python ../scripts/release_check.py
       - run: ruff check .
       - run: pytest -q
       - run: PYTHONPATH=../scripts pytest -q ../scripts/tests
@@ -36,6 +37,9 @@ jobs:
   integration:
     runs-on: ubuntu-latest
     env:
+      JAVARCHIVE_CI_SMOKE: '1'
+      POSTGRES_DB: javarchive_ci_test
+      COMPOSE_PROJECT_NAME: javarchive-ci-${{ github.run_id }}-${{ github.run_attempt }}
       POSTGRES_PASSWORD: ci_only_ephemeral_password
       ADMIN_PASSWORD: ci_only_ephemeral_admin_password
     steps:
@@ -50,3 +54,21 @@ jobs:
         run: docker compose logs
       - if: always()
         run: docker compose down -v
+
+  candidate-artifact:
+    needs: [backend, frontend, integration]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/release_check.py
+      - name: Package verified candidate source
+        run: |
+          git archive --format=zip --prefix=JavArchive/ -o javarchive-candidate.zip HEAD
+          sha256sum javarchive-candidate.zip > javarchive-candidate.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: javarchive-candidate-source
+          path: |
+            javarchive-candidate.zip
+            javarchive-candidate.zip.sha256
+          retention-days: 14

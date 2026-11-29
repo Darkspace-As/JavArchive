@@ -73,3 +73,12 @@ def test_security_audit_and_revoke(client):
     assert "test-password" not in str(events)
     assert client.post(root + "/revoke-sessions").status_code == 204
     assert client.get("/api/v1/auth/me").status_code == 401
+
+
+def test_validation_does_not_echo_private_input(client):
+    response = client.post("/api/v1/auth/login", json={
+        "username": "admin", "password": {"private": "synthetic-secret-do-not-echo"}
+    })
+    assert response.status_code == 422
+    assert "synthetic-secret-do-not-echo" not in response.text
+    assert response.headers["cache-control"] == "no-store"

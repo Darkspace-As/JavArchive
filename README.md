@@ -1,85 +1,99 @@
+<div align="center">
+
 # JavArchive
 
-> Independent, self-hosted, extensible metadata catalog.
+**Independent · Self-hosted · Extensible**
 
-JavArchive 是独立、自托管、可扩展的影片资料数据库与个人资料管理平台，不依赖本地媒体文件。
+独立、自托管、可扩展的资料数据库与个人管理工作区。
 
-**当前版本：v0.8.0（系统强化与安全，待运行验收）**。新增本地数据库备份、校验及独立恢复、安全事件、会话撤销、服务心跳、插件资源限制及私有 HTTPS 配置。真实在线来源尚未接入。
+`v1.0.0-rc.1` · Release candidate · Private project
 
-## 技术栈
+[安装部署](docs/deployment/local.md) · [使用指南](docs/guide/user-guide.md) · [发布验收](docs/development/release-acceptance.md) · [更新记录](CHANGELOG.md)
 
-Python 3.12 · FastAPI · SQLAlchemy · PostgreSQL 16 · React 19 · TypeScript · Vite · Docker Compose
+</div>
 
-## 本地启动
+## 项目介绍
 
-前提：Docker Engine 与 Docker Compose v2。
+JavArchive 将结构化资料、检索、插件、任务调度和私人记录集中在同一工作区。无需依赖本地媒体文件。默认单管理员、仅本机访问。
+
+**当前状态：发布候选版本，不是正式稳定版。** 已有完整功能模块代码及部分隔离测试记录；完整构建、真实 PostgreSQL 迁移和恢复、设备、私有 HTTPS、授权在线来源仍需要实际验收。现有来源仅支持可信离线插件及手动授权数据导入，尚不能自动从指定在线站点采集。不要将架构存在等同于网站接通。
+
+## 功能
+
+| 模块 | 功能 |
+|---|---|
+| 资料库 | 作品与关联字典、JSON/CSV 导入导出、归档和修改历史 |
+| 搜索 | 编号、标题、说明、人员标签、多条件筛选、排序与发行日历 |
+| 个人空间 | 收藏、收藏夹、评分、笔记、标签、观看状态、关注 |
+| 插件 | 可信本地 SDK、配置、预览、显式导入 |
+| 数据采集 | 持久化任务、定时计划、增量游标、字段合并及冲突审核（离线来源） |
+| 数据质量 | 缺失字段、重复候选、来源任务统计、失败重试 |
+| 界面 | 响应式布局、主题、PWA 安装支持、部分中英日翻译 |
+| 安全运维 | 会话、心跳、登录审计、主机数据库备份与独立恢复 |
+
+## 快速开始
+
+前提：Git、Docker Engine 与 Docker Compose v2。使用仓库当前代码构建；不提供未经验证的公开镜像。
 
 ```sh
+git clone https://github.com/Darkspace-As/JavArchive.git
+cd JavArchive
 cp .env.example .env
-# 编辑 .env，设置数据库密码及独立管理员密码（至少 16 位，推荐 24 位以上随机字符）
+# 设置独立随机数据库密码及管理员密码（至少16位，推荐24位以上）
+docker compose config --quiet
 docker compose up --build -d
 docker compose ps
 curl -f http://127.0.0.1:8080/api/v1/health
 ```
 
-浏览器打开 http://127.0.0.1:8080。API 和数据库不直接暴露宿主机端口；网页默认只绑定本机。使用 .env 中 ADMIN_USERNAME 和 ADMIN_PASSWORD 登录。仍仅支持本机部署，禁止直接发布到公网。
+在同一台电脑浏览器打开 http://127.0.0.1:8080，使用 .env 中的管理员账号登录。私有仓库 clone 需要已授权的 GitHub 登录。默认仅监听 loopback，不开放公网。停止使用 `docker compose down`，不要使用 `-v` 删除数据库卷。
 
-停止：`docker compose down`（保留数据库卷）。
+## 数据来源与自动更新
 
-## 插件
+内置 Synthetic catalog 是合成测试插件，不是真实网络来源。JSON importer、CSV/JSON 导入可接收合法持有的结构化资料。离线来源启用后可以配置任务和固定间隔计划；定时计划默认关闭，合并默认仅补全，手工修改字段自动锁定。真实在线来源必须单独确认目标、字段许可、访问方式和隔离后实现及验收；当前不提供任意 URL 抓取或限制绕过。
 
-登录后打开插件中心，选择内置 Synthetic catalog、JSON importer 或 Metadata normalizer，保存启用配置后预览或明确执行导入。合成测试资料非真实来源。停用插件不会删除已收录资料。
+## 备份与升级
 
-## 数据采集中心
+```sh
+python scripts/backup.py create
+python scripts/backup.py verify backups/<实际目录>
+```
 
-先在插件中心启用 Synthetic catalog，再进入数据采集中心创建来源，填写合成测试授权说明，启用并保存后进行离线预览。当前内置合成来源支持全量样本、指定编号与增量同步；定时计划默认关闭，支持 60–604800 秒固定间隔。预览不写入数据库；明确提交后台导入后，Worker 验证并保存资料。后台任务中心展示状态与计数。定时计划可在来源详情中设置；测试时请使用独立数据库。
+备份含私人资料，需安全保存。恢复只创建新数据库，不自动覆盖或切换。升级前停止调度与写入，检查备份及迁移。参见 [备份恢复](docs/deployment/backup.md) 和 [升级检查](docs/deployment/local.md)。
 
-## 资料合并
+## 技术架构
 
-来源默认仅补全空字段；可选择按优先级更新。作品详情可查看来源及锁定字段，冲突审核页可接受或拒绝差异。手动修改自动锁定；历史未追踪资料保守保护。仅合并同一命名空间和编号下的基础字段，不进行标题猜测或人物匹配。
+Python 3.12 · FastAPI · SQLAlchemy · PostgreSQL 16 · React 19 · TypeScript · Vite · Docker Compose
 
-## 任务与数据质量
+```text
+JavArchive/
+├── backend/                 API、业务模块、迁移、测试
+├── frontend/                Web 与 PWA
+├── packages/plugin-sdk/     插件契约
+├── plugins/official/        内置可信插件
+├── scripts/                 备份、检查和 CI
+├── docs/                    架构、部署、指南、开发日志
+└── compose.yaml             本机服务编排
+```
 
-后台任务中心显示状态及脱敏执行日志，超时和数据库操作异常有限自动重试；失败或取消任务可按当前来源配置重新提交。执行中的事务不能强制中断。质量中心检查缺失字段、重复编号候选、冲突和来源成功率；批量审核仍逐条校验。
+## 文档索引
 
-## 高级搜索
+| 文档 | 内容 |
+|---|---|
+| [使用指南](docs/guide/user-guide.md) | 首次登录、资料导入、搜索和个人空间 |
+| [部署](docs/deployment/local.md) | 本地启动、升级和验收 |
+| [私有访问](docs/deployment/private-access.md) | 受控 HTTPS 与设备访问 |
+| [备份](docs/deployment/backup.md) | 定时备份、校验、独立恢复 |
+| [安全](docs/SECURITY.md) | 权限与风险边界 |
+| [架构](docs/architecture/overview.md) | 组件与职责 |
+| [插件契约](docs/plugins/contract.md) | SDK 扩展 |
+| [发布验收](docs/development/release-acceptance.md) | 真实测试结果、发布阻塞项 |
+| [路线图](docs/ROADMAP.md) | 版本目标与验收 |
+| [开发日志](docs/devlog/) | 每阶段独立记录 |
+| [更新记录](CHANGELOG.md) | 版本变更 |
 
-作品资料库支持编号、名称、说明、人员及标签检索，关联、日期、时长、缺失字段组合筛选，多种排序与发行日期浏览。全文使用 PostgreSQL simple 分词；中日文推荐子串搜索。历史默认不记录，筛选收藏由用户主动保存到本机浏览器，可清除。
+## 发布与使用边界
 
-## 个人空间
+CI 包含后端、前端、Compose 与恢复演练。仅当相关作业通过时，候选源码打包作业才运行；这仍不等于正式发布。正式稳定版需完成发布验收清单，未自动创建 GitHub Release 或上传公开镜像。
 
-作品详情可保存收藏、1–10 分评分、观看状态、笔记与个人标签；个人空间浏览收藏、创建收藏夹、关注已有人员/制作商/系列、查看个人统计及历史，并主动导出 JSON。个人数据与来源资料分离；归档作品保留个人记录。当前为单管理员工作区，非多用户隔离。导出不是完整数据库备份，暂不支持自动导入个人快照。
-
-## 移动端与 PWA
-
-支持桌面侧栏、手机底部导航、主题及中英日语言偏好。语言覆盖导航、首页、登录、设置、公共状态和部分资料列表；复杂业务表单仍以中文为主。PWA 在 HTTPS 或 localhost 安全上下文下可安装；iPhone/iPad 使用 Safari 分享菜单添加到主屏幕。当前仍为本机部署，不自动开放局域网或公网访问。离线仅提示重新连接，不缓存私人资料或 API。
-
-## 备份与安全
-
-服务器执行 `python scripts/backup.py create` 创建数据库备份；`python scripts/backup.py verify <备份目录>` 校验；`restore-new` 仅还原至新数据库，不覆盖现有资料。可主动运行 `python scripts/backup.py loop --hours 24` 定期备份（需要持续运行的宿主进程）。网页系统安全中心查看会话、心跳及登录审计。默认仅本机访问，私有 HTTPS 配置见部署文档；禁止直接公开部署。
-
-## 文档
-
-- [架构设计](docs/architecture/overview.md)
-- [开发路线图](docs/ROADMAP.md)
-- [开发规范](AGENTS.md)
-- [插件接口设计](docs/plugins/contract.md)
-- [来源配置接口](docs/plugins/source-profiles.md)
-- [任务引擎](docs/architecture/task-engine.md)
-- [定时与增量同步](docs/architecture/scheduler.md)
-- [字段合并规则](docs/architecture/metadata-merge.md)
-- [任务可靠性与质量检查](docs/architecture/task-reliability.md)
-- [安全边界](docs/SECURITY.md)
-- [部署与验证](docs/deployment/local.md)
-- [数据库设计](docs/database/catalog-v1.md)
-- [资料 API](docs/development/catalog-api.md)
-- [检索架构](docs/architecture/search.md)
-- [个人资料架构](docs/architecture/personal.md)
-- [移动端与 PWA](docs/architecture/mobile-pwa.md)
-- [备份恢复](docs/deployment/backup.md)
-- [私有访问](docs/deployment/private-access.md)
-- [运行验收记录](docs/development/acceptance-v0.5.0.md)
-- [开发日志](docs/devlog/v0.8.0.md)
-- [版本记录](CHANGELOG.md)
-
-本仓库当前为私人开发项目；暂不授予第三方代码再发布许可。所有接入资料须具备合法使用权。
+本仓库为私人开发项目，暂不授予第三方再发布许可。仅处理合法授权资料；不提供媒体下载或访问限制绕过功能。

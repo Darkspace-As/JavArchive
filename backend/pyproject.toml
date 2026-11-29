@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "javarchive"
-version = "0.8.0"
+version = "1.0.0rc1"
 requires-python = ">=3.12,<3.14"
 dependencies = [
   "javarchive-plugin-sdk>=1.2,<2",
