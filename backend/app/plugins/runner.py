@@ -6,6 +6,7 @@ import resource
 from javarchive_sdk import PluginResult
 
 from app.plugins.registry import discover
+from app.sources.http_feed import FeedTemporaryError, TRANSIENT_EXIT
 
 
 def main():
@@ -16,7 +17,10 @@ def main():
     plugin = discover()[request["id"]]
     config = plugin.config_model.model_validate(request["config"])
     payload = plugin.input_model.model_validate(request["payload"])
-    result = plugin.run(config, payload)
+    try:
+        result = plugin.run(config, payload)
+    except FeedTemporaryError:
+        sys.exit(TRANSIENT_EXIT)
     validated = PluginResult.model_validate(result.model_dump())
     sys.stdout.write(validated.model_dump_json())
 

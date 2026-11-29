@@ -17,6 +17,7 @@ from app.catalog import service as catalog
 from app.catalog.schemas import WorkInput
 from app.catalog.tables import plugin_configs, plugin_runs
 from app.plugins.registry import discover
+from app.sources.http_feed import FEED_ID
 
 
 def lookup(plugin_id):
@@ -40,6 +41,7 @@ def describe(db, plugin):
         "manifest": manifest.model_dump(), "enabled": settings["enabled"],
         "config": settings["config"], "config_schema": plugin.config_model.model_json_schema(),
         "input_schema": plugin.input_model.model_json_schema(),
+        "source_only": manifest.id == FEED_ID,
     }
 
 
@@ -72,6 +74,8 @@ def execute(plugin_id, config, payload):
     # No credential environment variables passed. This is NOT a security sandbox.
     env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TRUSTED_PLUGIN_DISTRIBUTIONS")
            if k in os.environ}
+    if plugin_id == FEED_ID and "JAVARCHIVE_HTTP_FEEDS" in os.environ:
+        env["JAVARCHIVE_HTTP_FEEDS"] = os.environ["JAVARCHIVE_HTTP_FEEDS"]
     # Regular files allow the runner's RLIMIT_FSIZE to bound stdout during execution.
     # Linux deployment only; approved code is still trusted, not sandboxed.
     if os.name != "posix":
@@ -109,6 +113,8 @@ def finish(db, run_id, status, **values):
 
 def run(db, plugin_id, payload, mode):
     plugin = lookup(plugin_id)
+    if plugin_id == FEED_ID:
+        raise HTTPException(409, "Use an authorized source profile for online provider runs")
     state = settings_for(db, plugin_id)
     if not state["enabled"]:
         raise HTTPException(409, "Enable plugin first")

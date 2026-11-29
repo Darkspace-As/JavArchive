@@ -1,7 +1,7 @@
-"""Persistent queue for trusted offline metadata providers.
+"""Persistent queue for approved metadata providers.
 
 Row locks protect claims and source configuration on PostgreSQL. Catalog inserts
-and task completion commit in one transaction. No network provider is accepted.
+and task completion commit in one transaction. Only built-in approved JSON feed supports network.
 """
 import hashlib
 import json
@@ -22,6 +22,7 @@ from app.catalog.tables import source_profiles, plugin_configs, task_events
 from app.plugins import service as plugins
 from app.sources import service as sources
 from app.sources.cursor import current, identity
+from app.sources import http_feed
 
 LEASE_SECONDS = 60
 MAX_ATTEMPTS = 3
@@ -38,6 +39,11 @@ def profile_hash(row):
     values = {k: row[k] for k in ("plugin_id", "mode", "fields", "config",
                                   "enabled", "authorized", "authorization_note",
                                   "min_interval_seconds", "priority", "merge_policy")}
+    if row["plugin_id"] == http_feed.FEED_ID:
+        try:
+            values["endpoint_binding"] = http_feed.binding(row["config"])
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(422, "Feed registry changed or invalid") from exc
     return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
 
 
@@ -52,9 +58,10 @@ def validate(db, row, identifier, *, lock_plugin=False):
     if not db.scalar(query):
         raise HTTPException(409, "Enable provider plugin first")
     caps = sources.capabilities(plugin)
-    if (not caps or not caps.offline or row["mode"] not in ("full", "lookup", "incremental")
+    if (not sources.allowed(plugin) or row["mode"] not in ("full", "lookup", "incremental")
             or row["mode"] not in caps.modes or not set(row["fields"]).issubset(caps.fields)):
-        raise HTTPException(422, "Unsupported offline provider capabilities")
+        raise HTTPException(422, "Unsupported provider capabilities")
+    sources.validate_binding(plugin, row["config"], row["min_interval_seconds"])
     if (row["mode"] == "lookup") != bool(identifier and identifier.strip()):
         raise HTTPException(422, "Lookup requires identifier; full mode forbids it")
     try:
@@ -249,8 +256,11 @@ def execute_claim(db, task_id, token):
         fail(db, task_id, token, "validation" if exc.status_code in (409, 422) else "unavailable",
              "Source configuration changed or validation failed" if exc.status_code in (409, 422)
              else "Source or provider unavailable")
-    except CalledProcessError:
-        fail(db, task_id, token, "plugin_exit", "Provider process failed")
+    except CalledProcessError as exc:
+        transient = exc.returncode == http_feed.TRANSIENT_EXIT and row["plugin_id"] == http_feed.FEED_ID
+        fail(db, task_id, token, "feed_temporary" if transient else "plugin_exit",
+             "Temporary feed failure" if transient else "Provider process failed",
+             retryable=transient, minimum_delay=minimum_delay)
     except (ValueError, ValidationError):
         fail(db, task_id, token, "invalid_output", "Provider output invalid")
     except Exception:

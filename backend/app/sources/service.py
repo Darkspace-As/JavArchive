@@ -1,4 +1,4 @@
-"""Source-specific configuration, bounded offline previews; no scheduled writes."""
+"""Source configuration and bounded previews; no catalog writes."""
 import json
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
@@ -13,6 +13,7 @@ from app.catalog.tables import source_profiles as table
 from app.plugins import service as plugins
 from app.plugins.registry import discover
 from app.sources.cursor import current
+from app.sources import http_feed
 
 
 def capabilities(plugin):
@@ -22,13 +23,36 @@ def capabilities(plugin):
     return ProviderCapabilities.model_validate(raw)
 
 
+def allowed(plugin):
+    caps = capabilities(plugin)
+    return bool(caps and (caps.offline or plugin.manifest.id == http_feed.FEED_ID))
+
+
+def validate_binding(plugin, config, interval):
+    if plugin.manifest.id == http_feed.FEED_ID:
+        try:
+            http_feed.binding(config)
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(422, "Feed not approved or server registry invalid") from exc
+        if interval < http_feed.MIN_INTERVAL:
+            raise HTTPException(422, "Online feed interval must be at least 60 seconds")
+
+
 def available():
     result = []
     for plugin in discover().values():
         caps = capabilities(plugin)
-        if caps and caps.offline:
+        if allowed(plugin):
+            aliases = []
+            if plugin.manifest.id == http_feed.FEED_ID:
+                try:
+                    aliases = sorted(http_feed.endpoints())
+                except (ValueError, TypeError):
+                    continue
+                if not aliases:
+                    continue
             result.append({"manifest": plugin.manifest.model_dump(),
-                           "capabilities": caps.model_dump(),
+                           "capabilities": caps.model_dump(), "feed_aliases": aliases,
                            "config_schema": plugin.config_model.model_json_schema()})
     return result
 
@@ -46,14 +70,15 @@ def get(db, source_id, *, lock=False):
 def validate(body):
     plugin = plugins.lookup(body.plugin_id)
     caps = capabilities(plugin)
-    if not caps or not caps.offline:
-        raise HTTPException(422, "Only offline-capable providers are supported in this version")
+    if not allowed(plugin):
+        raise HTTPException(422, "Provider not supported")
     if body.mode not in caps.modes or not set(body.fields).issubset(caps.fields):
         raise HTTPException(422, "Provider does not support selected mode or fields")
     try:
         clean = plugin.config_model.model_validate(body.config).model_dump(mode="json")
     except ValidationError as exc:
         raise HTTPException(422, "Invalid provider configuration") from exc
+    validate_binding(plugin, clean, body.min_interval_seconds)
     if len(json.dumps(clean).encode()) > 32768:
         raise HTTPException(422, "Provider configuration too large")
     return clean
@@ -87,9 +112,10 @@ def preview(db, source_id, request):
     if not plugins.settings_for(db, row["plugin_id"])["enabled"]:
         raise HTTPException(409, "Enable provider plugin first")
     caps = capabilities(plugin)
-    if (not caps or not caps.offline or row["mode"] not in caps.modes
+    if (not allowed(plugin) or row["mode"] not in caps.modes
             or not set(row["fields"]).issubset(caps.fields)):
         raise HTTPException(422, "Unsupported provider or mode")
+    validate_binding(plugin, row["config"], row["min_interval_seconds"])
     if row["mode"] == "lookup" and not request.identifier:
         raise HTTPException(422, "Identifier required")
     if row["mode"] != "lookup" and request.identifier:
@@ -133,4 +159,4 @@ def preview(db, source_id, request):
     db.commit()
     if status == "failed":
         raise HTTPException(422, "Source preview failed")
-    return {"produced": len(works), "works": works, "offline": True}
+    return {"produced": len(works), "works": works, "offline": caps.offline}

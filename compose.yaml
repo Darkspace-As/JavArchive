@@ -33,6 +33,7 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       <<: *db_env
+      JAVARCHIVE_HTTP_FEEDS: '${JAVARCHIVE_HTTP_FEEDS:-}'
       APP_PRIVATE_HOSTS: ${APP_PRIVATE_HOSTS:-}
       APP_SECURE_COOKIE: ${APP_SECURE_COOKIE:-false}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
@@ -53,7 +54,9 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     command: ["python", "-m", "app.tasks.worker"]
-    environment: *db_env
+    environment:
+      <<: *db_env
+      JAVARCHIVE_HTTP_FEEDS: '${JAVARCHIVE_HTTP_FEEDS:-}'
     depends_on:
       migrate:
         condition: service_completed_successfully

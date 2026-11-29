@@ -5,6 +5,8 @@ from importlib.metadata import entry_points
 
 from javarchive_sdk import ENTRY_GROUP, Manifest
 
+from app.sources.http_feed import AuthorizedFeed, FEED_ID
+
 OFFICIAL = "javarchive-official-plugins"
 
 
@@ -23,4 +25,7 @@ def discover():
         if entry.name != manifest.id or manifest.id in found:
             raise RuntimeError("Invalid or duplicate trusted plugin ID")
         found[manifest.id] = plugin
+    if FEED_ID in found:
+        raise RuntimeError("Reserved built-in provider ID")
+    found[FEED_ID] = AuthorizedFeed()
     return found

@@ -21,7 +21,7 @@ export function Tasks() {
     try{const result=await api<Task>('/tasks/'+t.id+'/'+kind,'POST',{});setNotice(kind==='cancel'?'任务已取消':'已提交新任务 '+result.id);refresh(n=>n+1)}
     catch(e){setError(errorText(e))}finally{setBusy(false)}
   }
-  return <Page title="后台任务中心" caption="任务由独立 Worker 执行，关闭网页不会中止已提交任务。仅支持离线资料来源。" action={<button onClick={()=>refresh(n=>n+1)}>刷新</button>}>
+  return <Page title="后台任务中心" caption="任务由独立 Worker 执行，关闭网页不会中止已提交任务。支持离线插件与服务器批准的授权 JSON 来源。" action={<button onClick={()=>refresh(n=>n+1)}>刷新</button>}>
     <div className="toolbar"><label>状态 <select value={status} onChange={e=>{setStatus(e.target.value);setPage(0);setSelected(null)}}><option value="">全部</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>
     {error&&<p role="alert" className="error">{error}</p>}{notice&&<p role="status">{notice}</p>}
     <State loading={data.loading&&!data.data} error={data.error} empty={data.data?.length===0}>

@@ -6,7 +6,7 @@ import { Page, Pager, State } from '../components'
 type Plugin = {
   manifest: {id: string; name: string; version: string; sdk_version: number;
     kind: string; description: string; permissions: string[]};
-  enabled: boolean; config: Record<string,unknown>;
+  source_only?: boolean; enabled: boolean; config: Record<string,unknown>;
   config_schema: Record<string,unknown>; input_schema: Record<string,unknown>
 }
 type Run = {id:string; plugin_version:string; mode:string; status:string; produced:number;
@@ -33,7 +33,7 @@ export function Plugins() {
       </button>)}</div>
     </State>
     <div className="panel"><h2>安装与更新</h2><p>本版支持独立 Python 包及 entry point 注册。安装可信插件需要服务器管理员审核、安装并重建或重启容器，不允许网页上传并执行任意代码。</p>
-      <p>自动采集配置与定时任务将在 v0.3.1–v0.4.x 中逐步加入。</p></div>
+      <p>在线来源只允许在数据采集中心经授权配置、预览及提交任务。</p></div>
   </Page>
 }
 
