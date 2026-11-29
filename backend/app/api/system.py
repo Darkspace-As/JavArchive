@@ -14,8 +14,8 @@ router = APIRouter(prefix="/system", dependencies=[Depends(auth.require_admin)])
 @router.get("/status")
 def status(db: auth.DB):
     tasks = t.collection_tasks
-    counts = {r.status: r.count for r in db.execute(sa.select(
-        tasks.c.status, sa.func.count().label("count")).group_by(tasks.c.status))}
+    counts = {row['status']: row['count'] for row in db.execute(sa.select(
+        tasks.c.status, sa.func.count().label("count")).group_by(tasks.c.status)).mappings()}
     sessions = db.scalar(sa.select(sa.func.count()).select_from(t.admin_sessions).where(
         t.admin_sessions.c.expires_at > datetime.now(timezone.utc)))
     return {"database": "connected", "services": statuses(db), "tasks": counts,

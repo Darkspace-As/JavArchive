@@ -65,7 +65,7 @@ function Settings({theme,change,locale,setLocale}:{theme:string;change:(t:string
     <State loading={health.loading} error={health.error}><p>{t('后端版本')}：{health.data?.version} · {t('数据库')}：{health.data?.database}</p></State>
     <p>{t('当前为单管理员、本机部署版本；真实在线来源仍待接入。')}</p></div><InstallPanel/></Page>
 }
-const groups:[string,View[]][]=[['工作区',['home','works','personal']],['资料字典',['people','studios','publishers','series','tags','sources']],['管理工具',['data','plugins','collection','tasks','review','quality','settings']]]
+const groups:[string,View[]][]=[['工作区',['home','works','personal']],['资料字典',['people','studios','publishers','series','tags','sources']],['管理工具',['data','plugins','collection','tasks','review','quality','system','settings']]]
 const symbols:Partial<Record<View,string>>={home:'⌂',works:'▤',personal:'☆',people:'◉',studios:'▥',publishers:'▧',series:'≡',tags:'◇',sources:'↗',data:'⇅',plugins:'⊞',collection:'◎',tasks:'◷',review:'✓',quality:'▦',system:'◈',settings:'⚙'}
 function Navigation({view,navigate}:{view:View;navigate:(v:View)=>void}){
   const t=useT()
