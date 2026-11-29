@@ -365,3 +365,10 @@ work_covers = sa.Table(
     sa.Column("authorization_note", sa.String(500), nullable=False),
     sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
 )
+
+plugin_approvals = sa.Table(
+    "plugin_approvals", metadata,
+    sa.Column("plugin_id", sa.String(80), primary_key=True),
+    sa.Column("fingerprint", sa.String(64), nullable=False),
+    sa.Column("approved_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+)

@@ -61,3 +61,25 @@ def test_plugin_failure(client, monkeypatch):
     assert response.status_code == 422
     assert "secret internal detail" not in response.text
     assert client.get(root + "/runs").json()[0]["status"] == "failed"
+
+
+def test_exporter_read_only(client):
+    root = "/api/v1/plugins/javarchive.json-exporter"
+    assert client.put(root+"/config", json={"enabled": True}).status_code == 200
+    payload = {"works": [{"namespace": "fixture", "identifier": "test-1",
+                          "title": "Synthetic export"}]}
+    result = client.post(root+"/run", json={"mode": "preview", "payload": payload})
+    assert result.status_code == 200, result.text
+    assert result.json()["works"][0]["identifier"] == "test-1"
+    assert client.post(root+"/run", json={"mode": "import", "payload": payload}).status_code == 409
+    assert client.get("/api/v1/stats").json()["works"] == 0
+
+
+def test_compatibility():
+    from app.plugins.registry import compatible
+    from javarchive_sdk import Manifest
+    common = dict(id="example.fixture", name="Fixture", version="1.0.0",
+                  kind="importer", description="Synthetic")
+    assert compatible(Manifest(**common))
+    assert not compatible(Manifest(**common, min_core_version="2.0.0"))
+    assert not compatible(Manifest(**common, max_core_version_exclusive="1.0.0"))

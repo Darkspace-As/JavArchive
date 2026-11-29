@@ -171,3 +171,5 @@ system = call('/system/status')
 assert system['database'] == 'connected'
 assert all(s['status'] == 'recent' for s in system['services'].values()), system
 assert any(e['event'] == 'login_success' for e in call('/system/security-events'))
+
+assert call('/system/status')['plugin_boundary'] == 'offline_container_and_trusted_online_process'

@@ -83,3 +83,14 @@ class Normalizer:
                 unicodedata.normalize(config.title_form, work.title).split()
             )}) for work in payload.works
         ])
+
+
+class JsonExporter:
+    manifest = Manifest(id="javarchive.json-exporter", name="JSON metadata exporter", version="1.0.0",
+                        kind="exporter", description="Produce a bounded JSON metadata export",
+                        min_core_version="1.0.0")
+    config_model = Empty
+    input_model = Records
+
+    def run(self, config, payload):
+        return PluginResult(works=payload.works)

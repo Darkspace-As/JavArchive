@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "javarchive"
-version = "1.0.0rc4"
+version = "1.0.0rc5"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-  "javarchive-plugin-sdk>=1.2,<2",
+  "javarchive-plugin-sdk>=1.3,<2",
   "fastapi==0.115.12",
   "uvicorn==0.34.2",
   "sqlalchemy==2.0.40",

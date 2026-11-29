@@ -6,6 +6,7 @@ import { Page, Pager, State } from '../components'
 type Plugin = {
   manifest: {id: string; name: string; version: string; sdk_version: number;
     kind: string; description: string; permissions: string[]};
+  permission:{builtin:boolean;approved:boolean;compatible:boolean;fingerprint:string;distribution:string;distribution_version:string};
   source_only?: boolean; enabled: boolean; config: Record<string,unknown>;
   config_schema: Record<string,unknown>; input_schema: Record<string,unknown>
 }
@@ -52,6 +53,12 @@ function PluginDetail({initial,back}:{initial:Plugin;back:()=>void}) {
   const root='/plugins/'+encodeURIComponent(p.manifest.id)
   const logs=useData<Run[]>(root+'/runs'+query({limit:size,offset:page*size}),revision)
   const dirty=enabled!==p.enabled||config!==JSON.stringify(p.config,null,2)
+  async function approval(approved:boolean){
+    if(!window.confirm(approved?'确认此服务器已安装的可信插件版本？':'撤销此插件审批并停用？'))return
+    setBusy(true);setError('');setNotice('')
+    try{const saved=await api<Plugin>(root+'/approval','PUT',{approved,fingerprint:p.permission.fingerprint});setP(saved);setEnabled(saved.enabled);setConfig(JSON.stringify(saved.config,null,2));setResult(null)}
+    catch(e){setError(errorText(e))}finally{setBusy(false)}
+  }
   async function save() {
     setBusy(true);setError('');setNotice('')
     try {
@@ -61,7 +68,7 @@ function PluginDetail({initial,back}:{initial:Plugin;back:()=>void}) {
     } catch(e){setError(errorText(e))} finally{setBusy(false)}
   }
   async function run(mode:'preview'|'import') {
-    if(p.source_only)return
+    if(p.source_only||!p.permission.approved)return
     if(mode==='import'&&!window.confirm('将插件本次输出导入资料库？重复编号将跳过。'))return
     setBusy(true);setError('');setNotice('');setResult(null)
     try{setResult(await api<Result>(root+'/run','POST',{mode,payload:jsonObject(payload)}));setNotice(mode==='preview'?'预览完成，未写入资料库':'导入完成')}
@@ -70,7 +77,10 @@ function PluginDetail({initial,back}:{initial:Plugin;back:()=>void}) {
   }
   return <Page title={p.manifest.name} caption={p.manifest.id+' · SDK '+p.manifest.sdk_version+' · '+p.manifest.version} action={<button onClick={back}>返回插件中心</button>}>
     <div className="panel form"><h2>配置与状态</h2><p>{p.manifest.description}</p>
-      <label className="inline"><span>启用插件</span><input type="checkbox" checked={enabled} disabled={busy} onChange={e=>setEnabled(e.target.checked)}/></label>
+      <p>发行包：{p.permission.distribution} · {p.permission.distribution_version} · {p.permission.compatible?'兼容':'不兼容'}</p><p>权限：{p.manifest.permissions.join('、')} · {p.permission.approved?'已审批':'未审批'}</p>
+      {!p.permission.builtin&&<button disabled={busy||(!p.permission.approved&&!p.permission.compatible)} onClick={()=>void approval(!p.permission.approved)}>{p.permission.approved?'撤销审批':'批准当前版本'}</button>}
+      <small>离线执行使用独立无网络容器；安装包仍须由服务器管理员审核，审批不等于恶意代码沙箱。</small>
+      <label className="inline"><span>启用插件</span><input type="checkbox" checked={enabled} disabled={busy||!p.permission.approved||!p.permission.compatible} onChange={e=>setEnabled(e.target.checked)}/></label>
       <label>配置 JSON（不要填入密码或令牌）<textarea value={config} onChange={e=>setConfig(e.target.value)} disabled={busy}/></label>
       <details><summary>配置规范</summary><pre>{JSON.stringify(p.config_schema,null,2)}</pre></details>
       <button className="primary" disabled={busy} onClick={save}>保存配置</button>
@@ -81,10 +91,11 @@ function PluginDetail({initial,back}:{initial:Plugin;back:()=>void}) {
       <details><summary>输入规范</summary><pre>{JSON.stringify(p.input_schema,null,2)}</pre></details>
       <p>预览不写入资料库；导入会重新运行插件。当前仅适用可信插件与小批量资料。</p>
       <div className="toolbar"><button disabled={busy||!p.enabled||dirty||p.source_only===true} onClick={()=>run('preview')}>预览</button>
-      <button className="primary" disabled={busy||!p.enabled||dirty||p.source_only===true} onClick={()=>run('import')}>执行并导入</button></div>
+      <button className="primary" disabled={busy||!p.enabled||dirty||p.source_only===true||p.manifest.kind==='exporter'} onClick={()=>run('import')}>执行并导入</button></div>
       {dirty&&<small>运行前请保存配置。</small>}
       {notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="error">{error}</p>}
       {result&&<><p>输出 {result.produced} 条 · 新增 {result.created} 条 · 跳过 {result.skipped} 条</p>
+      {p.manifest.kind==='exporter'&&<button onClick={()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({works:result.works},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='plugin-export.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}>下载 JSON 输出</button>}
       {result.works.length>0&&<details open><summary>预览结果</summary><pre>{JSON.stringify(result.works,null,2)}</pre></details>}</>}
     </div>
     <h2>运行日志</h2><State loading={logs.loading} error={logs.error} empty={logs.data?.length===0}>

@@ -160,6 +160,8 @@ def preview(db, source_id, request):
     db.commit()
     try:
         result = plugins.execute(row["plugin_id"], config, payload)
+        if not plugins.settings_for(db, row["plugin_id"])["enabled"]:
+            raise ValueError("Plugin disabled during preview")
         selected_fields = {"namespace", "identifier", "title", *row["fields"]}
         works = []
         for draft in result.works:

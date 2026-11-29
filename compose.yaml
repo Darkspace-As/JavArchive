@@ -27,6 +27,29 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  offline-runner:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.plugins.daemon"]
+    network_mode: none
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    volumes:
+      - plugin_socket:/run/javarchive
+    environment:
+      TRUSTED_PLUGIN_DISTRIBUTIONS: "${TRUSTED_PLUGIN_DISTRIBUTIONS:-}"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    mem_limit: 512m
+    pids_limit: 64
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os; assert os.path.exists('/run/javarchive/offline.sock')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
   api:
     build:
       context: .
@@ -34,11 +57,17 @@ services:
     environment:
       <<: *db_env
       JAVARCHIVE_HTTP_FEEDS: "${JAVARCHIVE_HTTP_FEEDS:-}"
+      TRUSTED_PLUGIN_DISTRIBUTIONS: "${TRUSTED_PLUGIN_DISTRIBUTIONS:-}"
       APP_PRIVATE_HOSTS: ${APP_PRIVATE_HOSTS:-}
       APP_SECURE_COOKIE: ${APP_SECURE_COOKIE:-false}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      JAVARCHIVE_OFFLINE_SOCKET: /run/javarchive/offline.sock
+    volumes:
+      - plugin_socket:/run/javarchive:ro
     depends_on:
+      offline-runner:
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully
     healthcheck:
@@ -57,7 +86,13 @@ services:
     environment:
       <<: *db_env
       JAVARCHIVE_HTTP_FEEDS: "${JAVARCHIVE_HTTP_FEEDS:-}"
+      TRUSTED_PLUGIN_DISTRIBUTIONS: "${TRUSTED_PLUGIN_DISTRIBUTIONS:-}"
+      JAVARCHIVE_OFFLINE_SOCKET: /run/javarchive/offline.sock
+    volumes:
+      - plugin_socket:/run/javarchive:ro
     depends_on:
+      offline-runner:
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully
     security_opt: ["no-new-privileges:true"]
@@ -72,6 +107,7 @@ services:
     environment:
       <<: *db_env
       JAVARCHIVE_HTTP_FEEDS: "${JAVARCHIVE_HTTP_FEEDS:-}"
+      TRUSTED_PLUGIN_DISTRIBUTIONS: "${TRUSTED_PLUGIN_DISTRIBUTIONS:-}"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -88,3 +124,4 @@ services:
     restart: unless-stopped
 volumes:
   postgres_data:
+  plugin_socket:

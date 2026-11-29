@@ -13,6 +13,9 @@ def main():
     resource.setrlimit(resource.RLIMIT_FSIZE, (2_000_000, 2_000_000))
     resource.setrlimit(resource.RLIMIT_CPU, (12, 14))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    resource.setrlimit(resource.RLIMIT_AS, (384 * 1024 * 1024, 384 * 1024 * 1024))
+    resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
+    resource.setrlimit(resource.RLIMIT_NPROC, (64, 64))
     request = json.load(sys.stdin)
     plugin = discover()[request["id"]]
     config = plugin.config_model.model_validate(request["config"])

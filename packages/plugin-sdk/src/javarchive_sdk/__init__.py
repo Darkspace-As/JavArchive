@@ -17,7 +17,9 @@ class Manifest(StrictModel):
     name: str = Field(min_length=1, max_length=100)
     version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
     sdk_version: Literal[1] = 1
-    kind: Literal["importer", "provider", "normalizer"]
+    kind: Literal["importer", "provider", "normalizer", "exporter"]
+    min_core_version: str = Field(default="0.0.0", pattern=r"^\d{1,4}\.\d{1,4}\.\d{1,4}$")
+    max_core_version_exclusive: str | None = Field(default=None, pattern=r"^\d{1,4}\.\d{1,4}\.\d{1,4}$")
     description: str = Field(max_length=500)
     permissions: list[Literal["metadata:propose"]] = Field(
         default_factory=lambda: ["metadata:propose"], max_length=1

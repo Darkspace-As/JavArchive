@@ -5,9 +5,9 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.0.0-rc.4"
-PY_VERSION = "1.0.0rc4"
-HEAD = "0012_enrichment"
+VERSION = "1.0.0-rc.5"
+PY_VERSION = "1.0.0rc5"
+HEAD = "0013_plugin_approvals"
 
 
 def check(root=ROOT):
@@ -50,8 +50,8 @@ def check(root=ROOT):
         cursor = revisions[cursor]
     if set(revisions) != seen:
         problems.append("Disconnected migration revisions")
-    if len(seen) != 12:
-        problems.append("Expected twelve migrations")
+    if len(seen) != 13:
+        problems.append("Expected thirteen migrations")
     for path in ("compose.yaml", "README.md", "docs/SECURITY.md",
                  "docs/deployment/backup.md", "docs/deployment/private-access.md",
                  "docs/development/release-acceptance.md", "docs/guide/user-guide.md"):

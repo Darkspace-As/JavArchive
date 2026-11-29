@@ -20,6 +20,12 @@ class Configuration(BaseModel):
     config: dict = Field(default_factory=dict)
 
 
+class Approval(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    approved: bool
+    fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 class RunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     payload: dict = Field(default_factory=dict)
@@ -56,6 +62,11 @@ def list_plugins(db: DB):
 @router.put("/{plugin_id}/config")
 def configure(plugin_id: str, body: Configuration, db: DB):
     return service.configure(db, plugin_id, body.enabled, body.config)
+
+
+@router.put("/{plugin_id}/approval")
+def approve(plugin_id: str, body: Approval, db: DB):
+    return service.approve(db, plugin_id, body.approved, body.fingerprint)
 
 
 @router.post("/{plugin_id}/run", response_model=RunResult)

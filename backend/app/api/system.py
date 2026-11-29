@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import os
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Query, Response
@@ -21,7 +22,8 @@ def status(db: auth.DB):
     return {"database": "connected", "services": statuses(db), "tasks": counts,
             "active_sessions": sessions, "secure_cookie": policy.secure_cookie,
             "private_hosts_configured": len(policy.hosts) > 2,
-            "plugin_boundary": "trusted_process_only"}
+            "plugin_boundary": ("offline_container_and_trusted_online_process"
+                                if os.getenv("JAVARCHIVE_OFFLINE_SOCKET") else "trusted_process_only")}
 
 
 @router.get("/security-events")

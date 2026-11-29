@@ -39,6 +39,8 @@ def profile_hash(row):
     values = {k: row[k] for k in ("plugin_id", "mode", "fields", "config",
                                   "enabled", "authorized", "authorization_note",
                                   "min_interval_seconds", "priority", "merge_policy")}
+    from app.plugins.registry import details
+    values["plugin_fingerprint"] = details(plugins.lookup(row["plugin_id"]))["fingerprint"]
     if row["plugin_id"] == http_feed.FEED_ID:
         try:
             values["endpoint_binding"] = http_feed.binding(row["config"])
@@ -57,6 +59,7 @@ def validate(db, row, identifier, *, lock_plugin=False):
         query = query.with_for_update()
     if not db.scalar(query):
         raise HTTPException(409, "Enable provider plugin first")
+    plugins.require_approval(db, plugin)
     caps = sources.capabilities(plugin)
     if (not sources.allowed(plugin) or row["mode"] not in ("full", "lookup", "incremental")
             or row["mode"] not in caps.modes or not set(row["fields"]).issubset(caps.fields)):

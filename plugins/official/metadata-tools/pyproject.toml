@@ -4,14 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "javarchive-official-plugins"
-version = "1.3.0"
+version = "1.4.0"
 requires-python = ">=3.12,<3.14"
-dependencies = ["javarchive-plugin-sdk>=1.2,<2"]
+dependencies = ["javarchive-plugin-sdk>=1.3,<2"]
 
 [project.entry-points."javarchive.plugins"]
 "javarchive.synthetic" = "javarchive_official:Synthetic"
 "javarchive.json-importer" = "javarchive_official:JsonImporter"
 "javarchive.normalizer" = "javarchive_official:Normalizer"
+"javarchive.json-exporter" = "javarchive_official:JsonExporter"
 
 [tool.setuptools.packages.find]
 where = ["src"]
