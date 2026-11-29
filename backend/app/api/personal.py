@@ -110,10 +110,19 @@ def events(db: DB, limit: int = Query(30, ge=1, le=100), offset: int = Query(0, 
 @router.get("/export")
 def export(db: DB):
     # Bounded explicit snapshot; never silently truncate.
+    budget = 20_000_000
+
     def rows(stmt):
-        result = [dict(r) for r in db.execute(stmt.limit(10001)).mappings()]
-        if len(result) > 10000:
-            raise HTTPException(413, "Personal export exceeds 10000 rows per section; use database backup")
+        nonlocal budget
+        result = []
+        for row in db.execute(stmt.limit(10001).execution_options(yield_per=100)).mappings():
+            if len(result) >= 10000:
+                raise HTTPException(413, "Personal export exceeds 10000 rows per section; use database backup")
+            encoded = jsonable_encoder(dict(row))
+            budget -= len(json.dumps(encoded, ensure_ascii=False, separators=(",", ":")).encode()) + 1
+            if budget < 0:
+                raise HTTPException(413, "Personal export exceeds 20 MB; use database backup")
+            result.append(encoded)
         return result
 
     payload = {"schema_version": 1, "records": rows(s.work_query().join(
@@ -125,7 +134,7 @@ def export(db: DB):
                             .add_columns(s.items.c.collection_id)),
         "following": {kind: rows(s.follow_query(kind)) for kind in s.follows},
         "events": rows(sa.select(t.personal_events))}
-    content = json.dumps(jsonable_encoder(payload), ensure_ascii=False, indent=2).encode()
+    content = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
     if len(content) > 20_000_000:
         raise HTTPException(413, "Personal export exceeds 20 MB; use database backup")
     return Response(content, media_type="application/json",
