@@ -19,3 +19,8 @@ backups/
 
 backup-status/
 *.backup.key
+
+private-tls/
+*.pem
+*.key
+image-artifact/

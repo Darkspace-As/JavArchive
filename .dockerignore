@@ -9,3 +9,9 @@
 data
 backups
 frontend
+
+private-tls
+**/*.pem
+**/*.key
+backup-status
+image-artifact

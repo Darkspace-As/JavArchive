@@ -73,8 +73,50 @@ jobs:
       - if: always()
         run: docker compose down -v
 
+  private-https:
+    runs-on: ubuntu-latest
+    env:
+      JAVARCHIVE_CI_SMOKE: '1'
+      POSTGRES_DB: javarchive_ci_test
+      COMPOSE_PROJECT_NAME: javarchive-ci-tls-${{ github.run_id }}-${{ github.run_attempt }}
+      POSTGRES_PASSWORD: ci_only_ephemeral_password
+      ADMIN_PASSWORD: ci_only_ephemeral_admin_password
+      PRIVATE_TLS_HOST: archive.example.test
+      PRIVATE_TLS_BIND: 127.0.0.1
+      PRIVATE_TLS_PORT: '8443'
+      JAVARCHIVE_BACKEND_IMAGE: javarchive-backend:ci
+      JAVARCHIVE_WEB_IMAGE: javarchive-web:ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate disposable trusted certificate
+        run: |
+          dir=$(mktemp -d)
+          chmod 700 "$dir"
+          umask 077
+          openssl req -x509 -newkey rsa:2048 -nodes -days 3 -subj "/CN=$PRIVATE_TLS_HOST" -addext "subjectAltName=DNS:$PRIVATE_TLS_HOST" -keyout "$dir/key.pem" -out "$dir/cert.pem"
+          echo "PRIVATE_TLS_DIR=$dir" >> "$GITHUB_ENV"
+      - run: python scripts/private_access.py
+      - name: Build local candidate images
+        run: |
+          docker build -t "$JAVARCHIVE_BACKEND_IMAGE" -f backend/Dockerfile .
+          docker build -t "$JAVARCHIVE_WEB_IMAGE" frontend
+      - run: docker compose -f compose.yaml -f compose.images.yaml -f compose.private-https.yaml config --quiet
+      - run: docker compose -f compose.yaml -f compose.images.yaml -f compose.private-https.yaml up --no-build -d --wait --wait-timeout 180
+      - run: python scripts/ci/private_https_smoke.py
+      - name: Verify no cleartext ports or database ports
+        run: |
+          for svc in web api db; do
+            id=$(docker compose -f compose.yaml -f compose.images.yaml -f compose.private-https.yaml ps -q "$svc")
+            test -n "$id"
+            test "$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$id")" = '{}' || test "$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$id")" = 'null'
+          done
+      - if: failure()
+        run: docker compose -f compose.yaml -f compose.images.yaml -f compose.private-https.yaml logs
+      - if: always()
+        run: docker compose -f compose.yaml -f compose.images.yaml -f compose.private-https.yaml down -v
+
   candidate-artifact:
-    needs: [backend, frontend, integration]
+    needs: [backend, frontend, integration, private-https]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

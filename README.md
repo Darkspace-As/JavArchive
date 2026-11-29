@@ -6,7 +6,7 @@
 
 独立、自托管、可扩展的资料数据库与个人管理工作区。
 
-`v1.0.0-rc.7` · Release candidate · Private project
+`v1.0.0-rc.8` · Release candidate · Private project
 
 [安装部署](docs/deployment/local.md) · [使用指南](docs/guide/user-guide.md) · [发布验收](docs/development/release-acceptance.md) · [更新记录](CHANGELOG.md)
 
@@ -16,7 +16,7 @@
 
 JavArchive 将结构化资料、检索、插件、任务调度和私人记录集中在同一工作区。无需依赖本地媒体文件。默认单管理员、仅本机访问。
 
-**当前状态：发布候选版本，不是正式稳定版。** RC.6 已通过完整 CI（66 后端测试、8 运维测试、真实加密恢复）。RC.7 扩大中英日固定界面词条、页面导航历史和平板布局，待本次 CI。真实外部来源、实机和私有 HTTPS 仍待验收。
+**当前状态：发布候选版本，不是正式稳定版。** RC.7 已通过完整 CI（66 后端、8 前端、8 运维测试）。RC.8 新增可选私网 HTTPS 网关及私有镜像归档构建，待本次 CI；未执行实际外部部署。真实外部来源、实机和私有 HTTPS 仍待验收。
 
 ## 功能
 
@@ -60,6 +60,10 @@ curl -f http://127.0.0.1:8080/api/v1/health
 ## 资料增强
 
 见 [别名、封面与搜索](docs/architecture/enrichment.md)。私人封面仅接收管理员上传的授权非露骨 JPEG/PNG，服务器重新编码并保存在数据库；不抓取外部图片，不离线缓存。
+
+## 私有跨设备访问
+
+默认仅本机 HTTP。可选 HTTPS profile 使用管理员提供的证书、明确的私网监听地址、Secure Cookie 及原有认证；预检通过后由管理员部署。镜像归档仅手动构建，不自动发布或开放公网。详见 [私有访问](docs/deployment/private-access.md) 与 [镜像部署](docs/deployment/images.md)。
 
 ## 备份与升级
 

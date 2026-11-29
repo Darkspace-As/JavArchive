@@ -1,0 +1,36 @@
+name: Private candidate images
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build-archive:
+    if: github.event.repository.private == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require successful CI for exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=20" --jq '[.workflow_runs[] | select(.conclusion=="success")] | length')
+          test "$count" -gt 0
+      - name: Build private amd64 image archive without publishing
+        run: |
+          python scripts/release_check.py
+          tag="sha-${GITHUB_SHA}"
+          docker build --platform linux/amd64 -t "javarchive-backend:$tag" -f backend/Dockerfile .
+          docker build --platform linux/amd64 -t "javarchive-web:$tag" frontend
+          mkdir -p image-artifact
+          docker save "javarchive-backend:$tag" "javarchive-web:$tag" | gzip -n > image-artifact/javarchive-images.tar.gz
+          printf '%s\n' "$GITHUB_SHA" > image-artifact/COMMIT
+          printf '%s\n' "JAVARCHIVE_BACKEND_IMAGE=javarchive-backend:$tag" "JAVARCHIVE_WEB_IMAGE=javarchive-web:$tag" > image-artifact/images.env
+          (cd image-artifact && sha256sum javarchive-images.tar.gz COMMIT images.env > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-amd64-images
+          path: image-artifact/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

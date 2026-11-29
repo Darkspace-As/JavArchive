@@ -61,3 +61,6 @@ Python 构建使用 backend/constraints-ci.txt（RC.1 CI 已安装版本，不�
 
 ## RC.6
 无新迁移，仍为 0013_plugin_approvals。加密备份与状态报告配置见 backup.md，升级预检及独立验证流程见 upgrade.md。自动生产升级或回滚未实现。保留旧库和旧代码，禁止 down -v。
+
+## RC.8
+无新增数据库迁移。可选私有 HTTPS 见 private-access.md，预构建镜像见 images.md，Compose >=2.24.4。保持默认仅本机访问，升级前备份。实际部署须管理员在自己的授权环境执行，不自动打开外部入口。
