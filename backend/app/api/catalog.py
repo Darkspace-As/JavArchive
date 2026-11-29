@@ -34,7 +34,13 @@ def list_references(kind: Kind, db: DB, limit: int = Query(100, ge=1, le=500),
     table = t.REFERENCE_TABLES[kind]
     stmt = sa.select(table.c.id, table.c.name, table.c.created_at)
     if q.strip():
-        stmt = stmt.where(table.c.name_key.contains(normalize(q), autoescape=True))
+        key = normalize(q)
+        condition = table.c.name_key.contains(key, autoescape=True)
+        aliases = {"people": t.people_aliases, "studios": t.studios_aliases}.get(kind)
+        if aliases is not None:
+            condition = sa.or_(condition, sa.exists(sa.select(aliases.c.entity_id).where(
+                aliases.c.entity_id == table.c.id, aliases.c.name_key.contains(key, autoescape=True))))
+        stmt = stmt.where(condition)
     return db.execute(stmt.order_by(
         table.c.name_key, table.c.id
     ).limit(limit).offset(offset)).mappings().all()

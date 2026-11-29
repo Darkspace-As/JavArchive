@@ -160,12 +160,12 @@ def preview(db, source_id, request):
     db.commit()
     try:
         result = plugins.execute(row["plugin_id"], config, payload)
-        allowed = {"namespace", "identifier", "title", *row["fields"]}
+        selected_fields = {"namespace", "identifier", "title", *row["fields"]}
         works = []
         for draft in result.works:
-            data = draft.model_dump(include=allowed)
+            data = draft.model_dump(include=selected_fields)
             validated = WorkInput.model_validate(data)
-            works.append(validated.model_dump(mode="json", include=allowed))
+            works.append(validated.model_dump(mode="json", include=selected_fields))
         status = "succeeded"
     except Exception:
         status = "failed"

@@ -327,3 +327,41 @@ service_heartbeats = sa.Table(
     sa.CheckConstraint("service IN ('worker','scheduler')", name="ck_heartbeat_service"),
 )
 sa.Index("ix_security_events_time", security_events.c.created_at, security_events.c.id)
+
+works_aliases = sa.Table(
+    "works_aliases", metadata,
+    sa.Column("entity_id", sa.Uuid(), sa.ForeignKey("works.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("language", sa.String(12), primary_key=True),
+    sa.Column("name_key", sa.String(500), primary_key=True),
+    sa.Column("name", sa.String(500), nullable=False),
+)
+sa.Index("ix_works_aliases_key", works_aliases.c.name_key)
+
+people_aliases = sa.Table(
+    "people_aliases", metadata,
+    sa.Column("entity_id", sa.Uuid(), sa.ForeignKey("people.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("language", sa.String(12), primary_key=True),
+    sa.Column("name_key", sa.String(500), primary_key=True),
+    sa.Column("name", sa.String(500), nullable=False),
+)
+sa.Index("ix_people_aliases_key", people_aliases.c.name_key)
+
+studios_aliases = sa.Table(
+    "studios_aliases", metadata,
+    sa.Column("entity_id", sa.Uuid(), sa.ForeignKey("studios.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("language", sa.String(12), primary_key=True),
+    sa.Column("name_key", sa.String(500), primary_key=True),
+    sa.Column("name", sa.String(500), nullable=False),
+)
+sa.Index("ix_studios_aliases_key", studios_aliases.c.name_key)
+
+work_covers = sa.Table(
+    "work_covers", metadata,
+    sa.Column("work_id", sa.Uuid(), sa.ForeignKey("works.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("content", sa.LargeBinary(), nullable=False),
+    sa.Column("sha256", sa.String(64), nullable=False),
+    sa.Column("width", sa.Integer(), nullable=False),
+    sa.Column("height", sa.Integer(), nullable=False),
+    sa.Column("authorization_note", sa.String(500), nullable=False),
+    sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+)

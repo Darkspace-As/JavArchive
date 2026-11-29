@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import Field
 
 from app.catalog import search
@@ -39,3 +39,11 @@ def calendar(start: date, end: date, db: DB):
         return search.calendar(db, start, end)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/suggestions")
+def suggestions(db: DB, q: str = Query(min_length=2, max_length=250)):
+    if len(q.strip()) < 2:
+        return []
+    return [{"id": w.id, "title": w.title, "identifier": w.identifier}
+            for w in search.page(db, search.Filters(q=q, sort="relevance"), 8)]

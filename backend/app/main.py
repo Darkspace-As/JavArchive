@@ -16,6 +16,7 @@ from app.api.quality import router as quality_router
 from app.api.search import router as search_router
 from app.api.personal import router as personal_router
 from app.api.system import router as system_router
+from app.api.enrichment import router as enrichment_router
 from app.security.policy import policy
 
 app = FastAPI(title="JavArchive", version="1.0.0-rc.3", docs_url="/api/docs",
@@ -40,6 +41,8 @@ app.include_router(quality_router, prefix="/api/v1", tags=["quality"],
 app.include_router(search_router, prefix="/api/v1", tags=["search"],
                    dependencies=[Depends(require_admin)])
 app.include_router(personal_router, prefix="/api/v1", tags=["personal"],
+                   dependencies=[Depends(require_admin)])
+app.include_router(enrichment_router, prefix="/api/v1", tags=["enrichment"],
                    dependencies=[Depends(require_admin)])
 app.include_router(system_router, prefix="/api/v1", tags=["system-admin"])
 

@@ -14,7 +14,7 @@ from pydantic import Field, model_validator
 from app.catalog import tables as t
 from app.catalog.schemas import WorkOutput, normalize
 
-Sort = Literal["id", "release_desc", "release_asc", "title", "updated_desc", "created_desc"]
+Sort = Literal["id", "release_desc", "release_asc", "title", "updated_desc", "created_desc", "relevance"]
 Kind = Literal["people", "tags", "studios", "publishers", "series", "sources"]
 # Static expression shared with the PostgreSQL migration, never user-interpolated.
 VECTOR = sa.literal_column(
@@ -25,7 +25,7 @@ VECTOR = sa.literal_column(
 
 class Filters(StrictModel):
     q: str = Field(default="", max_length=250)
-    mode: Literal["substring", "fulltext"] = "substring"
+    mode: Literal["substring", "fulltext", "fuzzy"] = "substring"
     namespace: str = Field(default="", max_length=80)
     identifier: str = Field(default="", max_length=160)
     people_id: UUID | None = None
@@ -79,7 +79,22 @@ def filtered(db, filters):
             tokens = q.split() if filters.mode == "fulltext" else [q]
             match = sa.and_(*(sa.or_(w.c.title.icontains(token, autoescape=True),
                 w.c.description.icontains(token, autoescape=True)) for token in tokens))
-        refmatch = []
+        if filters.mode == "fuzzy" and db.get_bind().dialect.name == "postgresql" and len(q) >= 3:
+            match = sa.or_(match, sa.func.lower(w.c.title).bool_op("%")(q.lower()))
+        alias = t.works_aliases
+        alias_match = alias.c.name_key.contains(key, autoescape=True)
+        if filters.mode == "fuzzy" and db.get_bind().dialect.name == "postgresql" and len(key) >= 3:
+            alias_match = sa.or_(alias_match, alias.c.name_key.bool_op("%")(key))
+        refmatch = [
+            sa.exists(sa.select(alias.c.entity_id).where(alias.c.entity_id == w.c.id, alias_match)),
+            sa.exists(sa.select(t.studios_aliases.c.entity_id).where(
+                t.studios_aliases.c.entity_id == w.c.studio_id,
+                t.studios_aliases.c.name_key.contains(key, autoescape=True))),
+            sa.exists(sa.select(t.work_people.c.work_id).select_from(t.work_people.join(
+                t.people_aliases, t.work_people.c.entity_id == t.people_aliases.c.entity_id)).where(
+                t.work_people.c.work_id == w.c.id,
+                t.people_aliases.c.name_key.contains(key, autoescape=True))),
+        ]
         for links, refs in ((t.work_people, t.people), (t.work_tags, t.tags)):
             refmatch.append(sa.exists(sa.select(links.c.work_id).select_from(
                 links.join(refs, links.c.entity_id == refs.c.id)).where(
@@ -115,7 +130,17 @@ def filtered(db, filters):
     return stmt
 
 
-def ordering(sort):
+def ordering(sort, q=""):
+    if sort == "relevance":
+        key = normalize(q)
+        alias = t.works_aliases
+        rank = sa.case((t.work_identifiers.c.value == key, 0),
+                       (sa.func.lower(t.works.c.title) == q.strip().lower(), 1),
+                       (sa.exists(sa.select(alias.c.entity_id).where(
+                           alias.c.entity_id == t.works.c.id, alias.c.name_key == key)), 2),
+                       (t.work_identifiers.c.value.startswith(key, autoescape=True), 3),
+                       else_=4)
+        return (rank, t.works.c.id) if key else (t.works.c.id,)
     w = t.works.c
     values = {
         "id": w.id, "release_desc": w.release_date.desc().nulls_last(),
@@ -146,7 +171,7 @@ def hydrate(db, ids):
 
 def page(db, filters, limit=50, offset=0):
     stmt = filtered(db, filters)
-    ids = list(db.scalars(stmt.order_by(*ordering(filters.sort)).limit(limit).offset(offset)))
+    ids = list(db.scalars(stmt.order_by(*ordering(filters.sort, filters.q)).limit(limit).offset(offset)))
     return hydrate(db, ids)
 
 
