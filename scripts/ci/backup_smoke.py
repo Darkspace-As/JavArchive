@@ -1,5 +1,6 @@
 """Run ONLY inside disposable CI Compose project, after synthetic catalog smoke."""
 import os
+import secrets
 import subprocess
 import tempfile
 from pathlib import Path
@@ -12,9 +13,13 @@ if os.getenv('JAVARCHIVE_CI_SMOKE') != '1' or not os.getenv('POSTGRES_DB', '').e
     raise SystemExit('Refusing backup smoke outside disposable CI database')
 
 with tempfile.TemporaryDirectory() as directory:
-    folder = backup.create(Path(directory) / "private")
+    key = Path(directory) / "key"
+    key.write_text(secrets.token_hex(32))
+    key.chmod(0o600)
+    folder = backup.create(Path(directory) / "private", key=key)
     backup.verify(folder)
-    target = backup.restore_new(folder)
+    assert backup.verify(folder)['schema'] == 2
+    target = backup.restore_new(folder, key=key)
     result = subprocess.check_output([
         "docker", "compose", "exec", "-T", "db", "sh", "-ec",
         'exec psql -U "$POSTGRES_USER" -d "$1" -At -v ON_ERROR_STOP=1 '
@@ -22,4 +27,4 @@ with tempfile.TemporaryDirectory() as directory:
         '-c "SELECT count(*) FROM personal_records"', "check", target,
     ], cwd=backup.ROOT, text=True)
     assert result.splitlines() == ["9", "0", "1"], result
-    print("Isolated restore validated; CI teardown removes disposable database volume.")
+    print("Encrypted isolated restore validated; CI teardown removes disposable database volume.")
