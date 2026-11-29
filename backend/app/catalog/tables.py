@@ -149,6 +149,8 @@ source_profiles = sa.Table(
     sa.Column("min_interval_seconds", sa.Integer(), nullable=False),
     sa.Column("last_preview_at", sa.DateTime(timezone=True)),
     sa.Column("last_collection_at", sa.DateTime(timezone=True)),
+    sa.Column("sync_cursor", sa.String(500)),
+    sa.Column("sync_key", sa.String(64)),
     sa.Column("last_status", sa.String(20)),
     sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
     sa.CheckConstraint("min_interval_seconds >= 15 AND min_interval_seconds <= 86400",
@@ -161,6 +163,7 @@ collection_tasks = sa.Table(
     sa.Column("source_id", sa.Uuid(), sa.ForeignKey("source_profiles.id", ondelete="RESTRICT"), nullable=False),
     sa.Column("identifier", sa.String(160)),
     sa.Column("profile_hash", sa.String(64), nullable=False),
+    sa.Column("trigger", sa.String(12), nullable=False, server_default="manual"),
     sa.Column("status", sa.String(20), nullable=False),
     sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
     sa.Column("available_at", sa.DateTime(timezone=True), nullable=False),
@@ -177,3 +180,15 @@ collection_tasks = sa.Table(
 )
 sa.Index("ix_tasks_ready", collection_tasks.c.status, collection_tasks.c.available_at)
 sa.Index("ix_tasks_source", collection_tasks.c.source_id, collection_tasks.c.created_at)
+
+collection_schedules = sa.Table(
+    "collection_schedules", metadata,
+    sa.Column("source_id", sa.Uuid(), sa.ForeignKey("source_profiles.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.false()),
+    sa.Column("interval_seconds", sa.Integer(), nullable=False),
+    sa.Column("next_run_at", sa.DateTime(timezone=True)),
+    sa.Column("last_dispatch_at", sa.DateTime(timezone=True)),
+    sa.Column("last_status", sa.String(32)),
+    sa.CheckConstraint("interval_seconds BETWEEN 60 AND 604800", name="ck_schedule_interval"),
+)
+sa.Index("ix_schedules_due", collection_schedules.c.enabled, collection_schedules.c.next_run_at)

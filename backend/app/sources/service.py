@@ -12,6 +12,7 @@ from app.catalog.schemas import WorkInput
 from app.catalog.tables import source_profiles as table
 from app.plugins import service as plugins
 from app.plugins.registry import discover
+from app.sources.cursor import current
 
 
 def capabilities(plugin):
@@ -94,7 +95,8 @@ def preview(db, source_id, request):
     if row["mode"] != "lookup" and request.identifier:
         raise HTTPException(422, "Identifier only allowed for lookup")
     try:
-        payload = ProviderRequest(mode=row["mode"], identifier=request.identifier)
+        payload = ProviderRequest(mode=row["mode"], identifier=request.identifier,
+                                  cursor=current(row, plugin) if row["mode"] == "incremental" else None)
         payload = plugin.input_model.model_validate(
             payload.model_dump(exclude_none=True)
         ).model_dump(mode="json")

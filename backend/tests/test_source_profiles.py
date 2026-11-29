@@ -61,7 +61,7 @@ def test_profile_preview(client):
 
 
 def test_lookup_and_unsupported_options(client):
-    assert client.post(ROOT, json=body(mode="incremental")).status_code == 422
+    assert client.post(ROOT, json=body(mode="repair")).status_code == 422
     assert client.post(ROOT, json=body(fields=["description"])).status_code == 422
     client.put("/api/v1/plugins/javarchive.synthetic/config", json={"enabled": True})
     saved = client.post(ROOT, json=body(mode="lookup", enabled=True, authorized=True,

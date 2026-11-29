@@ -32,6 +32,8 @@ class SourceOutput(SourceInput):
     id: UUID
     last_preview_at: datetime | None
     last_collection_at: datetime | None
+    sync_cursor: str | None
+    sync_key: str | None
     last_status: str | None
     created_at: datetime
 

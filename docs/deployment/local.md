@@ -26,3 +26,6 @@
 
 ## v0.4.0
 保留 .env 与数据库卷，备份后重建 Compose；确认 migrate 完成 0005_collection_tasks，worker 为运行状态。使用独立测试数据库配置 Synthetic catalog 来源，提交后台导入并检查任务成功及作品数。重复执行会遵守来源间隔并跳过重复。停止 worker 时队列仍保存；重启后继续处理。不要向真实库导入不需要的合成数据。
+
+## v0.4.1
+备份后重建 Compose；检查 0006_schedules 迁移、worker 和 scheduler 容器。独立测试库中新建增量 Synthetic 来源，count=5、batch_size=2；启用 60 秒计划，确认首批 2 条、游标 2，下一批新增 2 条、游标 4。关闭计划不撤销已入队任务。不得对真实库运行合成测试。

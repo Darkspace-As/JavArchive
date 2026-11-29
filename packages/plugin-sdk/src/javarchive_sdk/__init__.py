@@ -36,6 +36,7 @@ class WorkDraft(StrictModel):
 
 class PluginResult(StrictModel):
     works: list[WorkDraft] = Field(max_length=500)
+    next_cursor: str | None = Field(default=None, min_length=1, max_length=500)
 
 
 class Plugin(Protocol):
@@ -60,3 +61,4 @@ class ProviderCapabilities(StrictModel):
 class ProviderRequest(StrictModel):
     mode: CollectionMode = "full"
     identifier: str | None = Field(default=None, min_length=1, max_length=160)
+    cursor: str | None = Field(default=None, min_length=1, max_length=500)

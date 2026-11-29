@@ -11,7 +11,7 @@ def test_ready(monkeypatch):
     response = client.get("/api/v1/health")
     assert response.status_code == 200
     assert response.json() == {
-        "status": "ok", "database": "connected", "version": "0.4.0"
+        "status": "ok", "database": "connected", "version": "0.4.1"
     }
 
 

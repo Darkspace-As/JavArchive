@@ -7,3 +7,6 @@ API 仅接受已启用且记录授权说明的离线来源。每来源最多一�
 任务遵守来源最小间隔（最近预览或成功采集起算），等待时回到 pending，不消耗领取次数。失败不记录成功采集时间；网络请求级限流尚未实现。插件执行过程占用数据库连接，当前只适用于少量有界任务，后续需实测并优化。字段按配置过滤，重复编号跳过，不改已有作品；尚无字段级来源或合并。
 
 API（管理员会话）：POST /api/v1/tasks {source_id, identifier?} 返回 202；GET /api/v1/tasks?status=&limit=&offset=；GET /api/v1/tasks/{id}。Worker 通过 python -m app.tasks.worker 独立执行。网页每 5 秒刷新任务列表。禁止将未完成测试标记为通过。
+
+## v0.4.1
+支持 incremental、manual/scheduled 触发类型和独立 Scheduler。有效游标绑定来源配置与插件版本，成功入库时与任务状态一起提交；失败回滚后保留原游标。定时触发见 scheduler.md。

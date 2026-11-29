@@ -12,15 +12,16 @@ class Empty(StrictModel):
 
 class SyntheticConfig(StrictModel):
     count: int = Field(default=3, ge=1, le=50)
+    batch_size: int = Field(default=2, ge=1, le=50)
     prefix: str = Field(default="demo", pattern=r"^[a-zA-Z0-9_-]{1,30}$")
 
 
 class Synthetic:
-    manifest = Manifest(id="javarchive.synthetic", name="Synthetic catalog", version="1.1.0",
+    manifest = Manifest(id="javarchive.synthetic", name="Synthetic catalog", version="1.2.0",
                         kind="provider", description="Offline fictional test records")
     config_model = SyntheticConfig
     input_model = ProviderRequest
-    capabilities = ProviderCapabilities(modes=['full', 'lookup'],
+    capabilities = ProviderCapabilities(modes=['full', 'lookup', 'incremental'],
                                         fields=['source_reference'], offline=True)
 
     def run(self, config, payload):
@@ -28,14 +29,23 @@ class Synthetic:
             raise ValueError('Unsupported mode')
         if payload.mode == 'lookup' and not payload.identifier:
             raise ValueError('Identifier required')
+        start = 0
+        end = config.count
+        if payload.mode == 'incremental':
+            start = int(payload.cursor or '0')
+            if not 0 <= start <= config.count:
+                raise ValueError('Invalid fixture cursor')
+            end = min(start + config.batch_size, config.count)
+        elif payload.cursor is not None:
+            raise ValueError('Cursor only supported in incremental mode')
         return PluginResult(works=[
             WorkDraft(namespace="synthetic", identifier=f"{config.prefix}-{i:03d}",
                       title=f"Synthetic catalog record {i}",
                       source_reference="synthetic fixture")
-            for i in range(1, config.count + 1)
-            if payload.mode == 'full' or payload.identifier.casefold() ==
+            for i in range(start + 1, end + 1)
+            if payload.mode != 'lookup' or payload.identifier.casefold() ==
             f'{config.prefix}-{i:03d}'.casefold()
-        ])
+        ], next_cursor=str(end) if payload.mode == 'incremental' else None)
 
 
 class Records(StrictModel):

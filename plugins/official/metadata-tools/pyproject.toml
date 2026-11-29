@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "javarchive-official-plugins"
-version = "1.1.0"
+version = "1.2.0"
 requires-python = ">=3.12,<3.14"
-dependencies = ["javarchive-plugin-sdk>=1.1,<2"]
+dependencies = ["javarchive-plugin-sdk>=1.2,<2"]
 
 [project.entry-points."javarchive.plugins"]
 "javarchive.synthetic" = "javarchive_official:Synthetic"

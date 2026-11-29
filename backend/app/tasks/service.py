@@ -19,6 +19,7 @@ from app.catalog.tables import collection_tasks as tasks
 from app.catalog.tables import source_profiles, plugin_configs
 from app.plugins import service as plugins
 from app.sources import service as sources
+from app.sources.cursor import current, identity
 
 LEASE_SECONDS = 60
 MAX_ATTEMPTS = 3
@@ -49,13 +50,14 @@ def validate(db, row, identifier, *, lock_plugin=False):
     if not db.scalar(query):
         raise HTTPException(409, "Enable provider plugin first")
     caps = sources.capabilities(plugin)
-    if (not caps or not caps.offline or row["mode"] not in ("full", "lookup")
+    if (not caps or not caps.offline or row["mode"] not in ("full", "lookup", "incremental")
             or row["mode"] not in caps.modes or not set(row["fields"]).issubset(caps.fields)):
         raise HTTPException(422, "Unsupported offline provider capabilities")
     if (row["mode"] == "lookup") != bool(identifier and identifier.strip()):
         raise HTTPException(422, "Lookup requires identifier; full mode forbids it")
     try:
-        request = ProviderRequest(mode=row["mode"], identifier=identifier)
+        request = ProviderRequest(mode=row["mode"], identifier=identifier,
+                                  cursor=current(row, plugin) if row["mode"] == "incremental" else None)
         payload = plugin.input_model.model_validate(
             request.model_dump(exclude_none=True)).model_dump(mode="json")
         config = plugin.config_model.model_validate(row["config"]).model_dump(mode="json")
@@ -76,8 +78,8 @@ def detail(db, task_id):
     return dict(row)
 
 
-def enqueue(db, source_id, identifier):
-    row = sources.get(db, source_id, lock=True)
+def enqueue_locked(db, row, identifier, trigger="manual"):
+    source_id = row["id"]
     validate(db, row, identifier)
     if db.scalar(sa.select(tasks.c.id).where(
         tasks.c.source_id == source_id, tasks.c.status.in_(["pending", "running"])
@@ -86,7 +88,13 @@ def enqueue(db, source_id, identifier):
     task_id = uuid4()
     db.execute(tasks.insert().values(id=task_id, source_id=source_id,
                identifier=identifier, profile_hash=profile_hash(row),
-               status="pending", available_at=utc()))
+               status="pending", available_at=utc(), trigger=trigger))
+    return task_id
+
+
+def enqueue(db, source_id, identifier):
+    row = sources.get(db, source_id, lock=True)
+    task_id = enqueue_locked(db, row, identifier)
     db.commit()
     return detail(db, task_id)
 
@@ -156,9 +164,16 @@ def execute_claim(db, task_id, token):
         allowed = {"namespace", "identifier", "title", *row["fields"]}
         records = [WorkInput.model_validate(draft.model_dump(include=allowed))
                    for draft in result.works]
+        values = {"last_collection_at": now}
+        if row["mode"] == "incremental":
+            plugin = plugins.lookup(row["plugin_id"])
+            previous = current(row, plugin)
+            if result.next_cursor is None or (records and result.next_cursor == previous):
+                raise ValueError("Incremental provider returned invalid cursor")
+            values.update(sync_cursor=result.next_cursor, sync_key=identity(row, plugin))
         stats = catalog.import_batch(db, records, commit=False)
         db.execute(source_profiles.update().where(
-            source_profiles.c.id == row["id"]).values(last_collection_at=now))
+            source_profiles.c.id == row["id"]).values(**values))
         db.execute(tasks.update().where(tasks.c.id == task_id).values(
             status="succeeded", produced=len(records), **stats, finished_at=utc(),
             claim_token=None, lease_until=None))

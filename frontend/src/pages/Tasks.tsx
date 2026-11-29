@@ -4,7 +4,7 @@ import { useData } from '../hooks'
 import { Page, Pager, State } from '../components'
 
 type Task = {id:string;source_id:string;source_name:string;identifier:string|null;
-  status:'pending'|'running'|'succeeded'|'failed';attempts:number;available_at:string;
+  trigger:'manual'|'scheduled';status:'pending'|'running'|'succeeded'|'failed';attempts:number;available_at:string;
   produced:number;created:number;skipped:number;error:string|null;created_at:string;
   started_at:string|null;finished_at:string|null}
 const labels = {pending:'排队中',running:'执行中',succeeded:'已完成',failed:'失败'}
@@ -17,7 +17,7 @@ export function Tasks() {
   return <Page title="后台任务中心" caption="任务由独立 Worker 执行，关闭网页不会中止已提交任务。仅支持离线资料来源。" action={<button onClick={()=>refresh(n=>n+1)}>刷新</button>}>
     <div className="toolbar"><label>状态 <select value={status} onChange={e=>{setStatus(e.target.value);setPage(0);setSelected(null)}}><option value="">全部</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>
     <State loading={data.loading&&!data.data} error={data.error} empty={data.data?.length===0}>
-      {data.data?.map(t=><div className="panel" key={t.id}><div className="toolbar"><strong>{t.source_name}</strong><span className="chip">{labels[t.status]}</span><button onClick={()=>setSelected(selected===t.id?null:t.id)}>{selected===t.id?'收起':'详情'}</button></div>
+      {data.data?.map(t=><div className="panel" key={t.id}><div className="toolbar"><strong>{t.source_name}</strong><span className="chip">{labels[t.status]}</span><small>{t.trigger==='scheduled'?'定时触发':'手动触发'}</small><button onClick={()=>setSelected(selected===t.id?null:t.id)}>{selected===t.id?'收起':'详情'}</button></div>
       <p>输出 {t.produced} · 新增 {t.created} · 跳过 {t.skipped} · 领取次数 {t.attempts}</p>
       <small>提交：{new Date(t.created_at).toLocaleString()}{t.status==='pending'?' · 最早运行 '+new Date(t.available_at).toLocaleString():''}</small>
       {t.error&&<p className="error" role="alert">{t.error}</p>}

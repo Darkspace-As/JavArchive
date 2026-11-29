@@ -19,6 +19,7 @@ class TaskOutput(StrictModel):
     source_name: str
     identifier: str | None
     status: TaskStatus
+    trigger: Literal['manual', 'scheduled']
     attempts: int
     available_at: datetime
     produced: int

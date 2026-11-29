@@ -15,3 +15,6 @@ GET /api/v1/plugins；PUT /api/v1/plugins/{id}/config；POST /api/v1/plugins/{id
 
 ## SDK 1.1（v0.3.1）
 新增可选 ProviderCapabilities 和 ProviderRequest。能力明确声明 modes、fields、offline；旧插件仍可走原插件接口。来源中心只接受显式声明 offline=True 的已安装 provider。内置 Synthetic 支持 full、lookup，默认 full，旧空请求兼容。增量与补全仅保留枚举，未实现的能力不能声明或选择。见 source-profiles.md。
+
+## SDK 1.2（v0.4.1）
+ProviderRequest 增加可选 cursor，PluginResult 增加可选 next_cursor（各最多 500 字符，非空）。支持 incremental 的 provider 必须在成功结果中返回 next_cursor；有输出时不得与输入游标相同，无输出时可保持不变。旧插件可省略这些字段；核心不会对非增量来源传入 cursor。游标应是非秘密的不透明进度标记，绑定插件版本与配置。来源预览与插件中心直接运行不推进来源游标；仅后台成功事务推进。内置 Synthetic 的增量模式按 count 和 batch_size 分页离线合成样本。

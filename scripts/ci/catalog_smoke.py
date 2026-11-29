@@ -71,3 +71,37 @@ for _ in range(40):
 assert state['status'] == 'succeeded', state
 assert state['created'] == 2
 assert call('/stats')['works'] == 5
+
+source3 = call('/source-profiles', {
+    'name': 'CI incremental profile', 'plugin_id': 'javarchive.synthetic',
+    'enabled': True, 'authorized': True, 'authorization_note': 'Synthetic test',
+    'mode': 'incremental', 'config': {'count': 4, 'batch_size': 2, 'prefix': 'incremental-ci'},
+    'min_interval_seconds': 15
+})
+schedule_path = '/schedules/' + source3['id']
+assert call(schedule_path)['enabled'] is False
+def save_schedule(enabled):
+    req = urllib.request.Request(BASE + schedule_path,
+        data=json.dumps({'enabled': enabled, 'interval_seconds': 60}).encode(),
+        method='PUT', headers={'Content-Type': 'application/json'})
+    with opener.open(req, timeout=25) as response:
+        return json.load(response)
+assert save_schedule(True)['enabled']
+for _ in range(95):
+    profile = call('/source-profiles/' + source3['id'])
+    if profile['sync_cursor'] == '2':
+        break
+    time.sleep(1)
+assert profile['sync_cursor'] == '2', profile
+assert call(schedule_path)['last_status'] == 'queued'
+assert save_schedule(False)['enabled'] is False
+assert call('/stats')['works'] == 7
+job = call('/tasks', {'source_id': source3['id']})
+for _ in range(45):
+    state = call('/tasks/' + job['id'])
+    if state['status'] in ('succeeded', 'failed'):
+        break
+    time.sleep(1)
+assert state['status'] == 'succeeded', state
+assert call('/source-profiles/' + source3['id'])['sync_cursor'] == '4'
+assert call('/stats')['works'] == 9

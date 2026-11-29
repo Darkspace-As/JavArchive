@@ -19,3 +19,5 @@ v0.3.0 新增独立 SDK 包、安装包 entry point 发现、可信插件配置�
 v0.3.1 增加 sources 服务模块与 source_profiles 表；与现有 sources 资料字典分开。独立配置引用插件能力，核心按字段筛选预览。后续任务引擎使用来源 ID；现阶段无自动入库、游标或调度。
 
 v0.4.0 增加 collection_tasks 持久化队列、独立 Worker、来源锁与事务导入，见 task-engine.md。仅离线来源，不含在线抓取。
+
+v0.4.1 加入独立 Scheduler，数据库保存固定间隔计划；调度事务只创建任务，Worker 完成入库和游标更新。参见 scheduler.md。

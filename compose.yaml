@@ -55,6 +55,16 @@ services:
         condition: service_completed_successfully
     stop_grace_period: 45s
     restart: unless-stopped
+  scheduler:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.schedules.worker"]
+    environment: *db_env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
   web:
     build: ./frontend
     ports:
