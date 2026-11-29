@@ -25,14 +25,14 @@ def active():
 
 def duplicate_groups():
     return sa.select(t.work_identifiers.c.value.label("identifier"),
-                     sa.func.count().label("count")).join(t.works).where(active()).group_by(
+                     sa.func.count().label("count")).select_from(t.work_identifiers.join(t.works, t.work_identifiers.c.work_id == t.works.c.id)).where(active()).group_by(
         t.work_identifiers.c.value).having(sa.func.count() > 1)
 
 
 @router.get("/summary")
 def summary(db: DB):
-    count = lambda condition: db.scalar(sa.select(sa.func.count()).select_from(
-        t.works).where(active(), condition))
+    def count(condition):
+        return db.scalar(sa.select(sa.func.count()).select_from(t.works).where(active(), condition))
     return {"works": count(sa.true()),
             "missing": {field: count(missing(field)) for field in
                         ("release_date", "duration_minutes", "description", "source_reference")},
@@ -47,7 +47,8 @@ def missing_records(db: DB, field: Missing, limit: int = Query(30, ge=1, le=100)
                     offset: int = Query(0, ge=0)):
     return db.execute(sa.select(t.works.c.id, t.works.c.title,
                       t.work_identifiers.c.namespace, t.work_identifiers.c.value.label("identifier"))
-                      .join(t.work_identifiers).where(active(), missing(field))
+                      .select_from(t.works.join(t.work_identifiers, t.works.c.id == t.work_identifiers.c.work_id))
+                      .where(active(), missing(field))
                       .order_by(t.works.c.id).limit(limit).offset(offset)).mappings().all()
 
 
@@ -61,18 +62,16 @@ def duplicates(db: DB, limit: int = Query(30, ge=1, le=100), offset: int = Query
 def collection(db: DB, days: int = Query(30, ge=1, le=365),
                limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
     tasks = t.collection_tasks
-    rows = db.execute(sa.select(tasks.c.source_id, t.source_profiles.c.name,
-        tasks.c.status, sa.func.count().label("count")).join(t.source_profiles).where(
-        tasks.c.created_at >= utc()-timedelta(days=days)).group_by(
-        tasks.c.source_id, t.source_profiles.c.name, tasks.c.status)).mappings().all()
-    grouped = {}
-    for row in rows:
-        item = grouped.setdefault(str(row["source_id"]), {
-            "source_id": row["source_id"], "name": row["name"],
-            "pending": 0, "running": 0, "succeeded": 0, "failed": 0, "cancelled": 0})
-        item[row["status"]] = row["count"]
-    result = sorted(grouped.values(), key=lambda x: (x["name"], str(x["source_id"])))
+    statuses = ("pending", "running", "succeeded", "failed", "cancelled")
+    counters = [sa.func.sum(sa.case((tasks.c.status == status, 1), else_=0)).label(status)
+                for status in statuses]
+    stmt = sa.select(tasks.c.source_id, t.source_profiles.c.name, *counters).select_from(
+        tasks.join(t.source_profiles, tasks.c.source_id == t.source_profiles.c.id)
+    ).where(tasks.c.created_at >= utc()-timedelta(days=days)).group_by(
+        tasks.c.source_id, t.source_profiles.c.name
+    ).order_by(t.source_profiles.c.name, tasks.c.source_id).limit(limit).offset(offset)
+    result = [dict(row) for row in db.execute(stmt).mappings()]
     for item in result:
         finished = item["succeeded"] + item["failed"]
         item["success_rate"] = item["succeeded"] / finished if finished else None
-    return result[offset:offset+limit]
+    return result

@@ -138,3 +138,17 @@ def test_timeout_retry_backoff(setup, monkeypatch):
     assert client.get("/api/v1/stats").json()["works"] == 0
     events = client.get(path + "/events").json()
     assert sum(e["event"] == "retry_scheduled" for e in events) == 2
+
+
+def test_cancel_claimed_fences_worker(setup):
+    client, engine, source = setup
+    job = client.post("/api/v1/tasks", json={"source_id": source["id"]}).json()
+    path = "/api/v1/tasks/" + job["id"]
+    with Session(engine) as db:
+        claimed = service.claim(db)
+        assert claimed
+    assert client.post(path + "/cancel", json={}).json()["status"] == "cancelled"
+    with Session(engine) as db:
+        service.execute_claim(db, *claimed)
+    assert client.get(path).json()["status"] == "cancelled"
+    assert client.get("/api/v1/stats").json()["works"] == 0

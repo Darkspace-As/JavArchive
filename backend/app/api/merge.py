@@ -4,7 +4,8 @@ from uuid import UUID
 
 import sqlalchemy as sa
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import Field
+from pydantic import Field, ValidationError
+from sqlalchemy.exc import SQLAlchemyError
 from javarchive_sdk import StrictModel
 
 from app.catalog import merge, provenance, service as catalog, tables as t
@@ -98,4 +99,7 @@ def bulk_resolve(body: BulkReview, db: DB):
         except HTTPException as exc:
             db.rollback()
             results.append({"id": conflict_id, "ok": False, "error": exc.detail})
+        except (ValidationError, SQLAlchemyError):
+            db.rollback()
+            results.append({"id": conflict_id, "ok": False, "error": "Review validation or database operation failed"})
     return {"results": results}

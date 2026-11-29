@@ -9,3 +9,5 @@
 批量审核最多20项、重复 ID 去重，每项独立提交并复用旧版过期保护；允许部分成功，失败结果单独返回。字段及来源筛选，接受后仍锁定。当前没有后台自动质量修复。
 
 管理员 API：POST /tasks/{id}/cancel、POST /tasks/{id}/retry、GET /tasks/{id}/events、GET /quality/{summary,missing,duplicates,collection}、POST /merge-conflicts/bulk-resolve，均在 /api/v1 下。取消/重提发送空 JSON 对象。列表分页。真实在线来源、并发运行和性能待验收。
+
+数据质量统计在数据库端聚合、排序及分页；不把全部来源任务统计加载进 API 内存。现阶段缺失字段检查对文本使用数据库 trim（空格），不保证识别全部 Unicode 空白；不等于完整数据审计。
