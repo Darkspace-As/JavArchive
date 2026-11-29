@@ -145,3 +145,26 @@ def test_identity_change_invalidates_review(setup):
     assert c.put("/api/v1/works/" + w["id"], json=body).status_code == 200
     assert c.post("/api/v1/merge-conflicts/" + conflict["id"] + "/resolve",
                   json={"decision": "accept"}).status_code == 409
+
+
+def test_quality_and_bulk_review(setup):
+    c, engine = setup
+    a = profile(c, "A", title_prefix="A")
+    b = profile(c, "B", title_prefix="B", fixture_description="Filled")
+    run(c, engine, a)
+    run(c, engine, b)
+    assert c.post("/api/v1/works", json={"namespace": "other", "identifier": "demo-001",
+                 "title": "Different namespace"}).status_code == 201
+    summary = c.get("/api/v1/quality/summary").json()
+    assert summary["works"] == 2
+    assert summary["duplicate_candidate_groups"] == 1
+    assert summary["missing"]["description"] == 1
+    assert len(c.get("/api/v1/quality/missing?field=description").json()) == 1
+    assert c.get("/api/v1/quality/duplicates").json()[0]["count"] == 2
+    assert all(s["success_rate"] == 1 for s in c.get("/api/v1/quality/collection").json())
+    conflict = c.get("/api/v1/merge-conflicts", params={"field": "title", "source_id": b}).json()[0]
+    result = c.post("/api/v1/merge-conflicts/bulk-resolve", json={
+        "ids": [conflict["id"], "00000000-0000-0000-0000-000000000000"],
+        "decision": "reject"}).json()
+    assert [r["ok"] for r in result["results"]] == [True, False]
+    assert c.get("/api/v1/quality/summary").json()["pending_conflicts"] == 0

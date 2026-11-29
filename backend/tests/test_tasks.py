@@ -95,3 +95,46 @@ def test_failure_no_write(setup, monkeypatch):
     result = client.get("/api/v1/tasks/" + job["id"]).json()
     assert result["status"] == "failed" and "private data" not in result["error"]
     assert client.get("/api/v1/stats").json()["works"] == 0
+
+
+def test_cancel_and_retry(setup):
+    client, engine, source = setup
+    job = client.post("/api/v1/tasks", json={"source_id": source["id"]}).json()
+    path = "/api/v1/tasks/" + job["id"]
+    assert client.post(path + "/cancel", json={}).json()["status"] == "cancelled"
+    with Session(engine) as db:
+        assert service.claim(db) is None
+    retry = client.post(path + "/retry", json={})
+    assert retry.status_code == 202, retry.text
+    assert retry.json()["retry_of"] == job["id"]
+    assert client.get(path + "/events").json()[0]["event"] in ("queued", "cancelled")
+    assert client.get(path).json()["status"] == "cancelled"
+
+
+def test_timeout_retry_backoff(setup, monkeypatch):
+    from subprocess import TimeoutExpired
+    client, engine, source = setup
+    job = client.post("/api/v1/tasks", json={"source_id": source["id"]}).json()
+    path = "/api/v1/tasks/" + job["id"]
+
+    def timeout(*args):
+        raise TimeoutExpired("private command", 15)
+
+    monkeypatch.setattr("app.plugins.service.execute", timeout)
+    for attempt in range(1, 4):
+        with Session(engine) as db:
+            db.execute(collection_tasks.update().values(
+                available_at=service.utc()-timedelta(seconds=1),
+                last_attempt_at=service.utc()-timedelta(seconds=120)))
+            db.commit()
+            claimed = service.claim(db)
+            assert claimed
+            service.execute_claim(db, *claimed)
+        result = client.get(path).json()
+        assert result["attempts"] == attempt
+        assert result["error_code"] == "timeout"
+        assert result["status"] == ("pending" if attempt < 3 else "failed")
+        assert "private" not in result["error"]
+    assert client.get("/api/v1/stats").json()["works"] == 0
+    events = client.get(path + "/events").json()
+    assert sum(e["event"] == "retry_scheduled" for e in events) == 2

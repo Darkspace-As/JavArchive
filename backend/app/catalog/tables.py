@@ -165,6 +165,9 @@ collection_tasks = sa.Table(
     sa.Column("source_id", sa.Uuid(), sa.ForeignKey("source_profiles.id", ondelete="RESTRICT"), nullable=False),
     sa.Column("identifier", sa.String(160)),
     sa.Column("profile_hash", sa.String(64), nullable=False),
+    sa.Column("error_code", sa.String(32)),
+    sa.Column("retry_of", sa.Uuid(), sa.ForeignKey("collection_tasks.id", ondelete="RESTRICT")),
+    sa.Column("last_attempt_at", sa.DateTime(timezone=True)),
     sa.Column("updated", sa.Integer(), nullable=False, server_default="0"),
     sa.Column("conflicts", sa.Integer(), nullable=False, server_default="0"),
     sa.Column("trigger", sa.String(12), nullable=False, server_default="manual"),
@@ -180,7 +183,7 @@ collection_tasks = sa.Table(
     sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
     sa.Column("started_at", sa.DateTime(timezone=True)),
     sa.Column("finished_at", sa.DateTime(timezone=True)),
-    sa.CheckConstraint("status IN ('pending','running','succeeded','failed')", name="ck_task_status"),
+    sa.CheckConstraint("status IN ('pending','running','succeeded','failed','cancelled')", name="ck_task_status"),
 )
 sa.Index("ix_tasks_ready", collection_tasks.c.status, collection_tasks.c.available_at)
 sa.Index("ix_tasks_source", collection_tasks.c.source_id, collection_tasks.c.created_at)
@@ -227,3 +230,14 @@ merge_conflicts = sa.Table(
     sa.Column("resolved_at", sa.DateTime(timezone=True)),
 )
 sa.Index("ix_merge_conflicts_status", merge_conflicts.c.status, merge_conflicts.c.created_at)
+
+task_events = sa.Table(
+    "task_events", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("task_id", sa.Uuid(), sa.ForeignKey("collection_tasks.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("event", sa.String(32), nullable=False),
+    sa.Column("attempt", sa.Integer(), nullable=False),
+    sa.Column("message", sa.String(160), nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+)
+sa.Index("ix_task_events_task", task_events.c.task_id, task_events.c.created_at)

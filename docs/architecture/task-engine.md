@@ -13,3 +13,6 @@ API（管理员会话）：POST /api/v1/tasks {source_id, identifier?} 返回 20
 
 ## v0.4.2
 Worker 改用字段级 merge_batch；created/updated/skipped 为记录计数，conflicts 为新建冲突字段数。冲突与资料、任务成功、游标同事务提交，未处理冲突不阻止其他字段补全。普通 JSON/CSV 及插件中心直接导入仍保持跳过重复策略。
+
+## v0.4.3
+任务可靠性升级：超时及 OperationalError 最多 3 次领取，30/60 秒指数退避且不低于来源最小间隔；普通配置、输出及插件进程错误直接失败。取消仅在能取得任务锁时执行，已持锁运行事务不能强制中止。手动重提创建新任务，详见 task-reliability.md。

@@ -3,7 +3,8 @@ from typing import Literal
 from uuid import UUID
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import Field
 from javarchive_sdk import StrictModel
 
 from app.catalog import merge, provenance, service as catalog, tables as t
@@ -61,12 +62,17 @@ def lock_field(work_id: UUID, field: FieldName, body: LockInput, db: DB):
 
 @router.get("/merge-conflicts", response_model=list[Conflict])
 def conflicts(db: DB, status: Status = "pending", work_id: UUID | None = None,
+              field: FieldName | None = None, source_id: UUID | None = None,
               limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0)):
     table = t.merge_conflicts
     public = [c for c in table.c if c.name not in ("fingerprint", "base_token")]
     stmt = sa.select(*public, t.source_profiles.c.name.label("source_name")).join(
         t.source_profiles, table.c.source_profile_id == t.source_profiles.c.id
     ).where(table.c.status == status)
+    if field:
+        stmt = stmt.where(table.c.field == field)
+    if source_id:
+        stmt = stmt.where(table.c.source_profile_id == source_id)
     if work_id:
         stmt = stmt.where(table.c.work_id == work_id)
     return db.execute(stmt.order_by(table.c.created_at.desc(), table.c.id)
@@ -76,3 +82,20 @@ def conflicts(db: DB, status: Status = "pending", work_id: UUID | None = None,
 @router.post("/merge-conflicts/{conflict_id}/resolve")
 def resolve(conflict_id: UUID, body: ReviewInput, db: DB):
     return merge.resolve(db, conflict_id, body.decision == "accept")
+
+
+class BulkReview(ReviewInput):
+    ids: list[UUID] = Field(min_length=1, max_length=20)
+
+
+@router.post("/merge-conflicts/bulk-resolve")
+def bulk_resolve(body: BulkReview, db: DB):
+    results = []
+    for conflict_id in dict.fromkeys(body.ids):
+        try:
+            result = merge.resolve(db, conflict_id, body.decision == "accept")
+            results.append({**result, "ok": True})
+        except HTTPException as exc:
+            db.rollback()
+            results.append({"id": conflict_id, "ok": False, "error": exc.detail})
+    return {"results": results}

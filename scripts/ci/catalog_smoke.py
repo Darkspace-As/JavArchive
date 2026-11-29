@@ -127,3 +127,11 @@ w = call('/works?q=worker-ci-001')[0]
 assert w['description'] == 'CI metadata supplement'
 assert any(p['field'] == 'description' and p['source_profile_id'] == merge_source['id']
            for p in call('/works/' + w['id'] + '/provenance'))
+
+assert call('/quality/summary')['pending_conflicts'] == 2
+assert call('/quality/summary')['works'] == 9
+assert any(e['event'] == 'succeeded' for e in call('/tasks/' + job['id'] + '/events'))
+conflicts = call('/merge-conflicts')
+review = call('/merge-conflicts/bulk-resolve', {'ids': [c['id'] for c in conflicts], 'decision': 'reject'})
+assert all(r['ok'] for r in review['results'])
+assert call('/quality/summary')['pending_conflicts'] == 0
