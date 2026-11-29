@@ -168,3 +168,19 @@ def test_quality_and_bulk_review(setup):
         "decision": "reject"}).json()
     assert [r["ok"] for r in result["results"]] == [True, False]
     assert c.get("/api/v1/quality/summary").json()["pending_conflicts"] == 0
+
+
+def test_provider_merge_preserves_personal_data(setup):
+    c, engine = setup
+    a = profile(c, "A", title_prefix="A")
+    b = profile(c, "B", priority=80, policy="priority", title_prefix="B",
+                fixture_description="Filled")
+    run(c, engine, a)
+    w = c.get("/api/v1/works").json()[0]
+    path = "/api/v1/personal/works/" + w["id"]
+    saved = c.put(path, json={"favorite": True, "rating": 8, "note": "Synthetic note",
+                              "watch_status": "watched", "personal_tags": ["fixture"]})
+    assert saved.status_code == 200, saved.text
+    assert run(c, engine, b)["updated"] == 1
+    assert c.get("/api/v1/works/" + w["id"]).json()["title"] == "B 1"
+    assert c.get(path).json() == saved.json()

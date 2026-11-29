@@ -141,3 +141,25 @@ assert search_result['total'] == 1
 assert search_result['works'][0]['identifier'] == 'worker-ci-001'
 assert call('/search/works', {'filters': {'q': 'CI metadata supplement', 'mode': 'fulltext'}})['total'] == 2
 assert call('/search/calendar?start=2020-01-01&end=2020-01-31') == []
+
+work_id = search_result['works'][0]['id']
+personal_path = '/personal/works/' + work_id
+initial = call(personal_path)
+assert initial['revision'] is None
+
+def put_personal(path, data):
+    req = urllib.request.Request(BASE + path, data=json.dumps(data).encode(),
+                                method='PUT', headers={'Content-Type': 'application/json'})
+    with opener.open(req, timeout=25) as response:
+        return json.load(response)
+
+record = put_personal(personal_path, {'favorite': True, 'rating': 8, 'watch_status': 'watched',
+    'note': 'Synthetic personal note', 'personal_tags': ['fixture'], 'revision': initial['revision']})
+assert record['favorite'] and record['rating'] == 8
+folder = call('/personal/collections', {'name': 'CI collection'})
+assert put_personal('/personal/collections/' + folder['id'] + '/items/' + work_id,
+                    {'enabled': True})['enabled']
+assert call('/personal/summary')['favorites'] == 1
+assert len(call('/personal/collections/' + folder['id'] + '/items')) == 1
+assert call('/personal/export')['records'][0]['note'] == 'Synthetic personal note'
+assert call('/stats')['works'] == 9

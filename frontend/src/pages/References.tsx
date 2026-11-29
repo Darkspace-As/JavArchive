@@ -3,6 +3,7 @@ import { api, errorText, kinds, query } from '../api'
 import type { Kind, Ref } from '../api'
 import { useData } from '../hooks'
 import { Page, Pager, State } from '../components'
+import { FollowButton } from './PersonalPanel'
 export function References({kind, related}: {kind: Kind; related: (kind: Kind, ref: Ref) => void}) {
   const [q,setQ] = useState(''); const [page,setPage] = useState(0); const [rev,refresh] = useState(0)
   const [name,setName] = useState(''); const [id,setId] = useState<string|null>(null)
@@ -24,6 +25,7 @@ export function References({kind, related}: {kind: Kind; related: (kind: Kind, r
     <div className="toolbar"><input aria-label="搜索字典" placeholder="搜索名称" maxLength={250} value={q} onChange={e=>{setQ(e.target.value);setPage(0)}}/></div>
     <State loading={loading} error={error} empty={data?.length===0}>
       {data?.map(ref=><div className="refrow" key={ref.id}><strong>{ref.name}</strong><div className="toolbar">
+        {(kind==='people'||kind==='studios'||kind==='series')&&<FollowButton kind={kind} id={ref.id}/>}
         <button onClick={()=>related(kind,ref)}>关联作品</button><button onClick={()=>{setName(ref.name);setId(ref.id)}}>编辑</button>
         <button disabled={busy} onClick={()=>remove(ref)}>删除</button></div></div>)}
     </State><Pager page={page} size={size} count={data?.length??0} setPage={setPage}/>

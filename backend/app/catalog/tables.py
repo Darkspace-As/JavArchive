@@ -250,3 +250,65 @@ sa.Index("ix_works_publisher", works.c.publisher_id)
 sa.Index("ix_works_series", works.c.series_id)
 sa.Index("ix_works_source", works.c.source_id)
 sa.Index("ix_identifier_value", work_identifiers.c.value)
+
+personal_records = sa.Table(
+    "personal_records", metadata,
+    sa.Column("work_id", sa.Uuid(), sa.ForeignKey("works.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("favorite", sa.Boolean(), nullable=False, server_default=sa.false()),
+    sa.Column("rating", sa.Integer()),
+    sa.Column("watch_status", sa.String(20), nullable=False, server_default="untracked"),
+    sa.Column("note", sa.Text()),
+    sa.Column("personal_tags", sa.JSON(), nullable=False),
+    sa.Column("revision", sa.Uuid(), nullable=False),
+    sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+    sa.CheckConstraint("rating IS NULL OR rating BETWEEN 1 AND 10", name="ck_personal_rating"),
+    sa.CheckConstraint("watch_status IN ('untracked','planned','watching','watched','dropped')",
+                       name="ck_personal_watch_status"),
+)
+
+personal_collections = sa.Table(
+    "personal_collections", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("name", sa.String(100), nullable=False),
+    sa.Column("name_key", sa.String(300), nullable=False, unique=True),
+    sa.Column("description", sa.String(1000)),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+)
+
+personal_collection_items = sa.Table(
+    "personal_collection_items", metadata,
+    sa.Column("collection_id", sa.Uuid(), sa.ForeignKey("personal_collections.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("work_id", sa.Uuid(), sa.ForeignKey("works.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+)
+
+personal_follow_people = sa.Table(
+    "personal_follow_people", metadata,
+    sa.Column("entity_id", sa.Uuid(), sa.ForeignKey("people.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+)
+
+personal_follow_studios = sa.Table(
+    "personal_follow_studios", metadata,
+    sa.Column("entity_id", sa.Uuid(), sa.ForeignKey("studios.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+)
+
+personal_follow_series = sa.Table(
+    "personal_follow_series", metadata,
+    sa.Column("entity_id", sa.Uuid(), sa.ForeignKey("series.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+)
+
+personal_events = sa.Table(
+    "personal_events", metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("action", sa.String(32), nullable=False),
+    sa.Column("target_type", sa.String(24), nullable=False),
+    sa.Column("target_id", sa.Uuid(), nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+)
+sa.Index("ix_personal_favorite", personal_records.c.favorite, personal_records.c.updated_at)
+sa.Index("ix_personal_watch", personal_records.c.watch_status, personal_records.c.updated_at)
+sa.Index("ix_personal_items_work", personal_collection_items.c.work_id)
+sa.Index("ix_personal_events_time", personal_events.c.created_at, personal_events.c.id)
