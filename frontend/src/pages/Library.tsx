@@ -5,6 +5,7 @@ import { useData } from '../hooks'
 import { Page, State } from '../components'
 import { ProvenancePanel } from './Review'
 import { PersonalPanel } from './PersonalPanel'
+import { AliasPanel, CoverPanel } from './Enrichment'
 import { useT } from '../i18n'
 import { AdvancedSearch, initialFilters, useSearch } from './AdvancedSearch'
 
@@ -27,6 +28,7 @@ export function Library({filter, clearFilter}: Props) {
   const size = 24
   const {data: result, error, loading} = useSearch(applied, filter ? {ref_kind:filter.kind,ref_id:filter.id} : {},page,size,revision)
   const data=result?.works
+  const coverIds=useData<string[]>('/enrichment/cover-index?ids='+encodeURIComponent((data??[]).map(w=>w.id).join(',')),revision)
   const changed = () => { refresh(n => n+1); create(false); select(null) }
   if (creating) return <Page title="新增作品"><WorkEditor onClose={() => create(false)} onSaved={changed}/></Page>
   if (detail) return <WorkDetail id={detail} back={() => select(null)} changed={changed}/>
@@ -36,7 +38,7 @@ export function Library({filter, clearFilter}: Props) {
     <div className="toolbar"><span>{result?t('匹配 {n} 条',{n:result.total}):t('检索资料')}</span><button onClick={()=>setGrid(!grid)}>{t(grid?'列表视图':'网格视图')}</button></div>
     <State loading={loading} error={error} empty={data?.length === 0}>
       <div className={grid ? 'workgrid' : 'worklist'}>{data?.map(w => <button className="workcard" key={w.id} onClick={() => select(w.id)}>
-        <span className="mono">{w.namespace} / {w.identifier}</span><strong>{w.title}</strong>
+        {coverIds.data?.includes(w.id)&&<img className="card-cover" loading="lazy" src={'/api/v1/enrichment/covers/'+w.id} alt=""/>}<span className="mono">{w.namespace} / {w.identifier}</span><strong>{w.title}</strong>
         <small>{w.release_date || t('日期未填写')}{w.archived ? ' · '+t('已归档') : ''}</small>
       </button>)}</div>
     </State>
@@ -72,6 +74,8 @@ export function WorkDetail({id, back, changed}: {id: string; back: () => void; c
           <dt>人员</dt><dd>{w.people_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="people" id={rid}/></span>)}</dd>
           <dt>分类</dt><dd>{w.tag_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="tags" id={rid}/></span>)}</dd>
           <dt>来源记录</dt><dd>{w.source_reference || '—'}</dd></dl></div>
+        <CoverPanel key={id} id={id}/>
+        <AliasPanel key={id} kind="works" id={id}/>
         <PersonalPanel workId={id}/>
         <ProvenancePanel workId={id} archived={w.archived}/>
         <h2>{t('修改历史')}</h2><State loading={history.loading} error={history.error} empty={history.data?.length===0}>

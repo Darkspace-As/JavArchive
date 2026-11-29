@@ -7,7 +7,7 @@ from typing import Literal
 from uuid import UUID
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Body, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from javarchive_sdk import StrictModel
 from PIL import Image, UnidentifiedImageError
 from pydantic import Field
@@ -134,10 +134,16 @@ def cover_info(work_id: UUID, db: DB):
     return dict(row) if row else None
 
 
-@router.post("/cover-index")
-def cover_index(db: DB, body: list[UUID] = Body(max_length=100)):
+@router.get("/cover-index")
+def cover_index(db: DB, ids: str = Query(default="", max_length=3700)):
+    try:
+        values = [UUID(value) for value in ids.split(",") if value]
+    except ValueError as exc:
+        raise HTTPException(422, "Invalid work ID") from exc
+    if len(values) > 100:
+        raise HTTPException(422, "Too many work IDs")
     return list(db.scalars(sa.select(t.work_covers.c.work_id)
-                           .where(t.work_covers.c.work_id.in_(body))))
+                           .where(t.work_covers.c.work_id.in_(values))))
 
 
 @router.delete("/covers/{work_id}", status_code=204)

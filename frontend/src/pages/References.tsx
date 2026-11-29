@@ -4,7 +4,9 @@ import type { Kind, Ref } from '../api'
 import { useData } from '../hooks'
 import { Page, Pager, State } from '../components'
 import { FollowButton } from './PersonalPanel'
+import { AliasPanel } from './Enrichment'
 export function References({kind, related}: {kind: Kind; related: (kind: Kind, ref: Ref) => void}) {
+  const [aliasId,setAliasId]=useState<string|null>(null)
   const [q,setQ] = useState(''); const [page,setPage] = useState(0); const [rev,refresh] = useState(0)
   const [name,setName] = useState(''); const [id,setId] = useState<string|null>(null)
   const [busy,setBusy] = useState(false); const [issue,setIssue] = useState('')
@@ -23,10 +25,11 @@ export function References({kind, related}: {kind: Kind; related: (kind: Kind, r
       <button className="primary" disabled={busy}>{id?'保存修改':'新增'}</button>{id&&<button type="button" onClick={()=>{setName('');setId(null)}}>取消</button>}
     </form>{issue&&<p className="error" role="alert">{issue}</p>}
     <div className="toolbar"><input aria-label="搜索字典" placeholder="搜索名称" maxLength={250} value={q} onChange={e=>{setQ(e.target.value);setPage(0)}}/></div>
+    {aliasId&&(kind==='people'||kind==='studios')&&<><button onClick={()=>{setAliasId(null);refresh(n=>n+1)}}>关闭别名编辑</button><AliasPanel key={aliasId} kind={kind} id={aliasId}/></>}
     <State loading={loading} error={error} empty={data?.length===0}>
       {data?.map(ref=><div className="refrow" key={ref.id}><strong>{ref.name}</strong><div className="toolbar">
         {(kind==='people'||kind==='studios'||kind==='series')&&<FollowButton kind={kind} id={ref.id}/>}
-        <button onClick={()=>related(kind,ref)}>关联作品</button><button onClick={()=>{setName(ref.name);setId(ref.id)}}>编辑</button>
+        {(kind==='people'||kind==='studios')&&<button onClick={()=>setAliasId(ref.id)}>别名</button>}<button onClick={()=>related(kind,ref)}>关联作品</button><button onClick={()=>{setName(ref.name);setId(ref.id)}}>编辑</button>
         <button disabled={busy} onClick={()=>remove(ref)}>删除</button></div></div>)}
     </State><Pager page={page} size={size} count={data?.length??0} setPage={setPage}/>
   </Page>

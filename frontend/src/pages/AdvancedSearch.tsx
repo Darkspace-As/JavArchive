@@ -5,7 +5,7 @@ import { useData } from '../hooks'
 import { State } from '../components'
 
 export type SearchFilters = {
-  q:string;mode:'substring'|'fulltext';namespace:string;identifier:string;
+  q:string;mode:'substring'|'fulltext'|'fuzzy';namespace:string;identifier:string;
   people_id:string|null;tag_id:string|null;studio_id:string|null;publisher_id:string|null;
   series_id:string|null;source_id:string|null;date_from:string|null;date_to:string|null;
   duration_min:number|null;duration_max:number|null;include_archived:boolean;
@@ -22,7 +22,7 @@ function read<T>(key:string):T[]{
 }
 function store(key:string,value:unknown){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}}
 const refs:[Kind,keyof SearchFilters][]=[['people','people_id'],['tags','tag_id'],['studios','studio_id'],['publishers','publisher_id'],['series','series_id'],['sources','source_id']]
-const sorts:Record<string,string>={release_desc:'发行日期（新到旧）',release_asc:'发行日期（旧到新）',title:'标题',updated_desc:'最近更新',created_desc:'最近收录',id:'稳定编号顺序'}
+const sorts:Record<string,string>={relevance:'相关性',release_desc:'发行日期（新到旧）',release_asc:'发行日期（旧到新）',title:'标题',updated_desc:'最近更新',created_desc:'最近收录',id:'稳定编号顺序'}
 const missingFields:Record<string,string>={release_date:'发行日期',duration_minutes:'时长',description:'说明',source_reference:'来源记录'}
 
 function RefPicker({kind,value,change}:{kind:Kind;value:string|null;change:(v:string|null)=>void}){
@@ -51,9 +51,9 @@ function Calendar({choose}:{choose:(date:string)=>void}){
 export function useSearch(filters:SearchFilters, extra:Record<string,string>,page:number,size:number,revision:number){
   const body=JSON.stringify({filters:{...filters,...extra},limit:size,offset:page*size})
   const [state,setState]=useState<{data:{total:number;works:Work[]}|null;error:string;loading:boolean}>({data:null,error:'',loading:true})
-  useEffect(()=>{let active=true;setState({data:null,error:'',loading:true})
-    api<{total:number;works:Work[]}>('/search/works','POST',JSON.parse(body)).then(data=>{if(active)setState({data,error:'',loading:false})}).catch(e=>{if(active)setState({data:null,error:errorText(e),loading:false})})
-    return()=>{active=false}
+  useEffect(()=>{const controller=new AbortController();let active=true;setState({data:null,error:'',loading:true})
+    api<{total:number;works:Work[]}>('/search/works','POST',JSON.parse(body),false,controller.signal).then(data=>{if(active)setState({data,error:'',loading:false})}).catch(e=>{if(active)setState({data:null,error:errorText(e),loading:false})})
+    return()=>{active=false;controller.abort()}
   },[body,revision])
   return state
 }
@@ -62,6 +62,8 @@ export function AdvancedSearch({draft,change,apply}:{draft:SearchFilters;change:
   const [saved,setSaved]=useState<Saved[]>(()=>read<Saved>(savedKey))
   const [history,setHistory]=useState<SearchFilters[]>(()=>read<SearchFilters>(historyKey))
   const [remember,setRemember]=useState(false),[name,setName]=useState(''),[notice,setNotice]=useState('')
+  const [suggest,setSuggest]=useState(false)
+  const suggestions=useData<{id:string;title:string;identifier:string}[]>('/search/suggestions'+query({q:suggest&&draft.q.trim().length>=2?draft.q:'  '}))
   function patch<K extends keyof SearchFilters>(key:K,value:SearchFilters[K]){change({...draft,[key]:value})}
   function submit(f:SearchFilters){
     apply(f)
@@ -76,13 +78,14 @@ export function AdvancedSearch({draft,change,apply}:{draft:SearchFilters;change:
     if(store(savedKey,next)){setSaved(next);setName('');setNotice('筛选已保存在本机浏览器')}else setNotice('无法保存筛选')
   }
   return <><form className="panel form" onSubmit={e=>{e.preventDefault();submit(draft)}}>
-    <div className="toolbar"><input aria-label="搜索作品" placeholder="名称、编号、人员、标签或说明" maxLength={250} value={draft.q} onChange={e=>patch('q',e.target.value)}/>
-      <button className="primary">搜索</button><button type="button" onClick={()=>setOpen(!open)}>{open?'收起筛选':'高级筛选'}</button><button type="button" onClick={()=>setCalendar(!calendar)}>发行日历</button></div>
+    <div className="toolbar"><input aria-label="搜索作品" placeholder="名称、编号、人员、标签或说明" maxLength={250} value={draft.q} onChange={e=>{patch('q',e.target.value);setSuggest(false)}}/>
+      <button className="primary">搜索</button><button type="button" disabled={draft.q.trim().length<2} onClick={()=>setSuggest(!suggest)}>搜索建议</button><button type="button" onClick={()=>setOpen(!open)}>{open?'收起筛选':'高级筛选'}</button><button type="button" onClick={()=>setCalendar(!calendar)}>发行日历</button></div>
+    {suggest&&<State loading={suggestions.loading} error={suggestions.error} empty={suggestions.data?.length===0}>{suggestions.data?.map(s=><button key={s.id} type="button" onClick={()=>{const f={...draft,q:s.identifier,sort:'relevance'};change(f);apply(f);setSuggest(false)}}>{s.identifier} · {s.title}</button>)}</State>}
     <div className="toolbar"><label>排序 <select value={draft.sort} onChange={e=>{const f={...draft,sort:e.target.value};change(f);apply(f)}}>{Object.entries(sorts).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
       <label className="inline"><input type="checkbox" checked={draft.include_archived} onChange={e=>patch('include_archived',e.target.checked)}/>含归档</label>
       <button type="button" onClick={()=>{change(initialFilters);apply(initialFilters)}}>重置</button></div>
     {open&&<>
-      <label>搜索模式<select value={draft.mode} onChange={e=>patch('mode',e.target.value as SearchFilters['mode'])}><option value="substring">子串搜索（适合中日文）</option><option value="fulltext">全文词项搜索</option></select></label>
+      <label>搜索模式<select value={draft.mode} onChange={e=>patch('mode',e.target.value as SearchFilters['mode'])}><option value="substring">子串搜索（适合中日文）</option><option value="fulltext">全文词项搜索</option><option value="fuzzy">模糊搜索（PostgreSQL）</option></select></label>
       <label>命名空间（精确）<input maxLength={80} value={draft.namespace} onChange={e=>patch('namespace',e.target.value)}/></label>
       <label>编号（精确）<input maxLength={160} value={draft.identifier} onChange={e=>patch('identifier',e.target.value)}/></label>
       {refs.map(([kind,key])=><RefPicker key={kind} kind={kind} value={draft[key] as string|null} change={v=>patch(key,v)}/>)}

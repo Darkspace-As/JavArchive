@@ -1,31 +1,31 @@
 # v1.0.0 正式发布验收
 
-当前候选：v1.0.0-rc.3。基线 v0.8.0 commit b08ef1c528c0218e8d2937775ba57f6f1cb5f488。仅确认候选代码、静态一致性与已记录的局部测试，不宣称全量运行成功。
+当前候选：v1.0.0-rc.4。基线 v0.8.0 commit b08ef1c528c0218e8d2937775ba57f6f1cb5f488。仅确认候选代码、静态一致性与已记录的局部测试，不宣称全量运行成功。
 
 | 验收项目 | 当前结论 |
 |---|---|
-| 11 个迁移的 revision/down_revision 链 | 已读取实际文件，链连续；未执行真实迁移 |
+| 12 个迁移的 revision/down_revision 链 | 已读取实际文件，链连续；未执行真实迁移 |
 | 版本一致性及 Python 语法检查 | 候选六个版本文件已核对一致；全仓库语法检查需在完整 checkout 运行 |
 | 请求验证错误脱敏 | 最小 FastAPI 应用三个请求检查通过；仓库认证回归待 CI |
-| 既有后端 pytest、ruff | RC.1 CI 39 项通过，ruff 通过；RC.2 CI 通过；RC.3 待验收 |
-| 前端 TypeScript/Vite、Node tests | RC.1 CI 通过；RC.2 CI 通过；RC.3 待验收 |
-| PostgreSQL/Compose 全链路 | RC.1 隔离 CI 通过；RC.2 历史库升级演练通过；RC.3 待验收 |
-| 任务定时、增量、合并、个人保护 | RC.1 合成 smoke 通过；RC.2 CI 通过；RC.3 待验收 |
-| 实际 pg_dump / pg_restore 演练 | RC.1 CI 恢复演练通过；RC.2 CI 通过；RC.3 待验收 |
+| 既有后端 pytest、ruff | RC.1 CI 39 项通过，ruff 通过；RC.2 CI 通过；RC.3 后端/集成失败，RC.4 已修复命名冲突，待 CI |
+| 前端 TypeScript/Vite、Node tests | RC.1 CI 通过；RC.2 CI 通过；RC.3 后端/集成失败，RC.4 已修复命名冲突，待 CI |
+| PostgreSQL/Compose 全链路 | RC.1 隔离 CI 通过；RC.2 历史库升级演练通过；RC.3 后端/集成失败，RC.4 已修复命名冲突，待 CI |
+| 任务定时、增量、合并、个人保护 | RC.1 合成 smoke 通过；RC.2 CI 通过；RC.3 后端/集成失败，RC.4 已修复命名冲突，待 CI |
+| 实际 pg_dump / pg_restore 演练 | RC.1 CI 恢复演练通过；RC.2 CI 通过；RC.3 后端/集成失败，RC.4 已修复命名冲突，待 CI |
 | 真实授权在线来源 | RC.3 已实现服务器批准 JSON 增量适配器；未配置真实外部授权接口，新测试待 CI |
-| PostgreSQL 10万条性能 | 基准脚本存在，待运行 |
+| PostgreSQL 10万条性能 | RC.4 将独立基准脚本加入 CI；尚无实测结果 |
 | iPhone/iPad 与浏览器、私有 HTTPS | 待真实设备验收 |
 | 国际化 | 部分覆盖，未完整 |
 | 插件隔离、备份加密和自动升级 | 非完整沙箱；备份未内建加密；无自动回滚 |
-| 源码候选打包 | RC.1 CI 产物已生成（artifact 15292449233）；RC.2 CI 通过；RC.3 待验收 |
+| 源码候选打包 | RC.1 CI 产物已生成（artifact 15292449233）；RC.2 CI 通过；RC.3 后端/集成失败，RC.4 已修复命名冲突，待 CI |
 | 正式 tag、Release、镜像 | 未发布 |
 
-已通过 GitHub Actions run 46218446175 的作业及实际日志核实 RC.1 四项作业成功，后端 39 passed，备份工具 4 passed，前端生产构建及 Compose 恢复演练通过。RC.2 run 46219373739 四项作业全部成功，39 后端测试、4 备份测试、依赖检查、旧库保留资料及重复升级成功；前端锁文件产物 15293370920 已生成但尚未审核提交。RC.3 新增测试待运行；本地环境无 Docker/PostgreSQL。真实来源、实机、私有 HTTPS 和生产性能仍未验证。
+已通过 GitHub Actions run 46218446175 的作业及实际日志核实 RC.1 四项作业成功，后端 39 passed，备份工具 4 passed，前端生产构建及 Compose 恢复演练通过。RC.2 run 46219373739 四项作业全部成功，39 后端测试、4 备份测试、依赖检查、旧库保留资料及重复升级成功；前端锁文件产物 15293370920 已生成但尚未审核提交。RC.3 run 46220197432 前端成功，ruff F823 及预览 500 导致后端与集成失败；候选产物跳过。RC.4 修复代码、新增测试与性能演练待 CI；本地环境无 Docker/PostgreSQL。真实来源、实机、私有 HTTPS 和生产性能仍未验证。
 
 ## 放行流程
 
 1. 在 GitHub Actions 运行 CI，确认 backend/frontend/integration 三个作业全部成功；候选源码产物才会生成，核对 SHA-256。失败必须修复并重新运行。
-2. 在隔离 PostgreSQL 环境测试旧库升级至 0011_system、新库安装、恢复和并发任务；运行 backend/scripts/benchmark_search.py，记录实际延迟。
+2. 在隔离 PostgreSQL 环境测试旧库升级至 0012_enrichment、新库安装、恢复和并发任务；运行 backend/scripts/benchmark_search.py，记录实际延迟。
 3. 真实设备验证登录、主题、语言、PWA、私有 HTTPS、备份恢复与会话撤销。
 4. 确认真实在线来源的许可、字段范围、网络边界、限流与错误行为，采用合法接口或授权数据源；实现后测试采集、增量与合并全链路。无确认来源时不伪造接入。
 5. 复核依赖安全、隔离限制、文档及所有 P0 项。只有实际验收达到稳定要求后，统一稳定版本号、生成正式 tag、Release 和私有镜像。当前不自动创建这些发布资源。

@@ -40,6 +40,7 @@ def main():
                 ("exact", search.Filters(namespace=namespace, identifier="fixture-099999")),
                 ("substring", search.Filters(q="Synthetic title 999")),
                 ("fulltext", search.Filters(q="Benchmark fixture", mode="fulltext")),
+                ("fuzzy", search.Filters(q="Synthetc title 999", mode="fuzzy", sort="relevance")),
                 ("date", search.Filters(date_from=date(2025, 6, 1), date_to=date(2025, 6, 30))),
             ):
                 durations = []
@@ -49,7 +50,7 @@ def main():
                     rows = search.page(db, filters, 24)
                     durations.append((perf_counter()-started)*1000)
                     assert rows and total >= len(rows)
-                print(name, "total", total, "p95_ms", round(quantiles(durations,n=100)[94], 2))
+                print(name, "total", total, "p95_ms", round(quantiles(durations,n=100)[94], 2), flush=True)
         finally:
             db.rollback()
 

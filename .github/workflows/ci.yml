@@ -59,6 +59,7 @@ jobs:
       - run: python scripts/ci/catalog_smoke.py
       - run: python scripts/ci/backup_smoke.py
       - run: python scripts/ci/upgrade_smoke.py
+      - run: python scripts/ci/performance_smoke.py
       - if: failure()
         run: docker compose logs
       - if: always()

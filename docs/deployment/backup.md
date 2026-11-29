@@ -15,3 +15,5 @@ python scripts/backup.py restore-new backups/<实际目录> --confirm-trusted-ba
 restore-new 校验后随机创建 javarchive_restore_... 新库，用单事务恢复；不删除现有数据库、不自动切换。失败保留隔离库以供排查。实际迁移：先检查版本、恢复库完整性及数据量；停止 web/api/worker/scheduler/migrate，备份原库，确认恢复库的任务、来源启停、用户密码及版本后，由管理员修改 POSTGRES_DB，重新启动并迁移。原库保留用于回滚。不要在验证前启动恢复库的 Worker/Scheduler。不要执行 down -v。跨版本、旧版归档及生产数据库切换需独立演练。
 
 备份脚本需要主机 Docker 权限；执行前确认当前 Compose 项目及数据库配置正确。备份目录须为可信本机目录，避免在其他进程可修改的目录恢复。备份文件校验不是数字签名。文件保留期及空间监控由管理员负责。
+
+RC.4 私有封面与别名存储在 PostgreSQL，完整 pg_dump/pg_restore 包含它们；JSON/CSV 和个人导出不包含这些新表。注意磁盘容量，迁移到 0012_enrichment 前创建并校验备份。

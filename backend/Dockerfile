@@ -8,6 +8,7 @@ COPY backend/constraints-ci.txt ./constraints-ci.txt
 COPY backend/app ./app
 COPY backend/alembic.ini .
 COPY backend/migrations ./migrations
+COPY backend/scripts ./scripts
 RUN pip install --no-cache-dir -c constraints-ci.txt /tmp/plugin-sdk /tmp/metadata-tools . && useradd --create-home --uid 10001 appuser
 USER appuser
 EXPOSE 8000
