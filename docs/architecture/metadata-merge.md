@@ -23,3 +23,5 @@
 - POST /api/v1/merge-conflicts/{id}/resolve，{decision:"accept"|"reject"}
 
 后台任务统计 created/updated/skipped 对每条输入记录互斥计数；conflicts 为本次新增字段冲突数，可能与 updated/skipped 同时出现。自动合并只走来源后台任务。缺失字段在同步时补全，不等于独立 repair 采集模式。真实网络来源未接入。
+
+历史快照 `_context` 记录创建/合并的来源、任务及字段，锁定操作记录字段名，接受审核记录冲突 ID。旧快照不补造来源。冲突基准还绑定作品命名空间及编号，改编号后旧提案失效。

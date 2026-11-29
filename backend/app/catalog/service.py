@@ -47,13 +47,16 @@ def get_work(db, work_id, lock=False):
     return WorkOutput.model_validate(result)
 
 
-def record_history(db, work, action):
+def record_history(db, work, action, context=None):
+    snapshot = work.model_dump(mode="json")
+    if context is not None:
+        snapshot["_context"] = context
     db.execute(t.metadata_history.insert().values(
-        id=uuid4(), work_id=work.id, action=action, snapshot=work.model_dump(mode="json")
+        id=uuid4(), work_id=work.id, action=action, snapshot=snapshot
     ))
 
 
-def put_work(db, data, work_id=None, *, track_manual=True):
+def put_work(db, data, work_id=None, *, track_manual=True, history_context=None):
     current = None
     creating = work_id is None
     match = find_identifier(db, data)
@@ -98,7 +101,7 @@ def put_work(db, data, work_id=None, *, track_manual=True):
         work = get_work(db, work_id)
         if track_manual:
             mark_manual(db, work, current)
-        record_history(db, work, "create" if creating else "update")
+        record_history(db, work, "create" if creating else "update", history_context)
         return work
     except IntegrityError as exc:
         db.rollback()

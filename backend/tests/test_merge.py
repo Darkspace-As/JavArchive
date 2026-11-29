@@ -129,3 +129,19 @@ def test_manual_clear_and_legacy_protection(setup):
     assert c.put(path + "/provenance/description", json={"locked": False}).status_code == 200
     assert run(c, engine, a)["updated"] == 1
     assert c.get(path).json()["description"] == "Incoming"
+
+
+def test_identity_change_invalidates_review(setup):
+    c, engine = setup
+    a = profile(c, "A", title_prefix="A")
+    b = profile(c, "B", title_prefix="B")
+    run(c, engine, a)
+    run(c, engine, b)
+    conflict = c.get("/api/v1/merge-conflicts").json()[0]
+    w = c.get("/api/v1/works").json()[0]
+    body = {key: value for key, value in w.items()
+            if key not in {"id", "archived", "created_at", "updated_at"}}
+    body["identifier"] = "renamed-001"
+    assert c.put("/api/v1/works/" + w["id"], json=body).status_code == 200
+    assert c.post("/api/v1/merge-conflicts/" + conflict["id"] + "/resolve",
+                  json={"decision": "accept"}).status_code == 409

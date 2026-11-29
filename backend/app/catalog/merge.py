@@ -34,7 +34,10 @@ def merge_batch(db, records, source, task_id):
         incoming = data.model_dump(mode="json")
         fields = ["title", *source["fields"]]
         if work_id is None:
-            work = catalog.put_work(db, data, track_manual=False)
+            work = catalog.put_work(db, data, track_manual=False, history_context={
+                "source_profile_id": str(source["id"]), "task_id": str(task_id),
+                "fields": [field for field in fields if not p.missing(incoming[field])],
+            })
             for field in fields:
                 if not p.missing(incoming[field]):
                     provider_state(db, work.id, field, source, task_id)
@@ -74,7 +77,10 @@ def merge_batch(db, records, source, task_id):
                 **patch, updated_at=sa.func.now()))
             for field in patch:
                 provider_state(db, work_id, field, source, task_id)
-            catalog.record_history(db, catalog.get_work(db, work_id), "merge")
+            catalog.record_history(db, catalog.get_work(db, work_id), "merge", {
+                "source_profile_id": str(source["id"]), "task_id": str(task_id),
+                "fields": list(patch), "priority": source["priority"],
+            })
             counts["updated"] += 1
         else:
             counts["skipped"] += 1
@@ -90,7 +96,7 @@ def set_lock(db, work_id, field, locked):
         p.write(db, work_id, field, origin=state["origin"], locked=locked,
                 source_profile_id=state["source_profile_id"], task_id=state["task_id"],
                 priority=state["priority"])
-        catalog.record_history(db, work, "lock" if locked else "unlock")
+        catalog.record_history(db, work, "lock" if locked else "unlock", {"field": field})
     db.commit()
     return p.states(db, work)[field]
 
@@ -117,7 +123,10 @@ def resolve(db, conflict_id, accept):
             **{field: getattr(validated, field)}, updated_at=sa.func.now()))
         p.write(db, work_id, field, origin="review", locked=True,
                 source_profile_id=row["source_profile_id"], task_id=row["task_id"])
-        catalog.record_history(db, catalog.get_work(db, work_id), "review_accept")
+        catalog.record_history(db, catalog.get_work(db, work_id), "review_accept", {
+            "field": field, "conflict_id": str(conflict_id),
+            "source_profile_id": str(row["source_profile_id"]), "task_id": str(row["task_id"]),
+        })
     status = "accepted" if accept else "rejected"
     db.execute(table.update().where(table.c.id == conflict_id).values(
         status=status, resolved_at=sa.func.now()))

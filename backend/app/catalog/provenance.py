@@ -35,7 +35,8 @@ def states(db, work):
 
 
 def token(work, field, state):
-    return digest([work.model_dump(mode="json")[field], state["revision"]])
+    return digest([work.namespace, work.identifier, work.model_dump(mode="json")[field],
+                   state["revision"]])
 
 
 def write(db, work_id, field, *, origin, locked, source_profile_id=None,
