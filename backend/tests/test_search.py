@@ -34,3 +34,25 @@ def test_filters_hydration_and_calendar():
         assert search.count(db, search.Filters(q="%")) == 0
         assert len(search.calendar(db, date(2025, 1, 1), date(2025, 1, 31))) == 2
     engine.dispose()
+
+
+def test_query_count_is_bounded():
+    engine = sa.create_engine("sqlite://")
+    t.metadata.create_all(engine)
+    with Session(engine) as db:
+        for i in range(30):
+            id_ = uuid4()
+            db.execute(t.works.insert().values(id=id_, title=f"Fixture {i}"))
+            db.execute(t.work_identifiers.insert().values(
+                work_id=id_, namespace="test", value=f"fixture-{i:03}"))
+        db.commit()
+        calls = []
+
+        @sa.event.listens_for(engine, "before_cursor_execute")
+        def track(*_):
+            calls.append(1)
+
+        assert search.count(db, search.Filters()) == 30
+        assert len(search.page(db, search.Filters(), 24)) == 24
+        assert len(calls) == 5
+    engine.dispose()

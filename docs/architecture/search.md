@@ -3,3 +3,5 @@ POST /api/v1/search/works {filters,limit,offset} 返回 {total,works}，管理�
 GET /api/v1/search/calendar?start=YYYY-MM-DD&end=YYYY-MM-DD 最多366天，按发行日期聚合未归档记录。前端选择日期应用筛选。
 本机保存条件及历史限20条；历史默认关闭，手动搜索时可选择记录，不上传历史集合。仅本机浏览器可见。尚无独立别名索引、跨语言词典或服务端历史。
 索引迁移0009：发行/更新/创建排序、外键筛选、编号及 PostgreSQL simple GIN。包含 OR 的多字段查询不保证使用 GIN；子串检索可能全表扫描，待基准确认。
+
+隔离 SQLite 十万行基准发现子串查询明显慢于精确/日期查询。实际 PostgreSQL 性能需运行 backend/scripts/benchmark_search.py，不能将 SQLite 结果视为生产基准。

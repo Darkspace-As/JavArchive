@@ -40,7 +40,7 @@ function Calendar({choose}:{choose:(date:string)=>void}){
   const [month,setMonth]=useState(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')})
   const [y,m]=month.split('-').map(Number)
   const valid=Number.isInteger(y)&&Number.isInteger(m)&&y>=1&&y<=9999&&m>=1&&m<=12
-  const last=valid?new Date(y,m,0).getDate():31
+  const last=valid?(m===2?(y%4===0&&(y%100!==0||y%400===0)?29:28):[4,6,9,11].includes(m)?30:31):31
   const start=valid?month+'-01':'2025-01-01',end=valid?month+'-'+String(last).padStart(2,'0'):'2025-01-31'
   const state=useData<{date:string;count:number}[]>('/search/calendar'+query({start,end}))
   return <div className="panel"><h2>发行日历</h2><label>月份 <input type="month" value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value)}}/></label>
