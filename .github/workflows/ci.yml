@@ -115,8 +115,70 @@ jobs:
       - if: always()
         run: docker compose -f compose.yaml -f compose.images.yaml -f compose.private-https.yaml down -v
 
+  browser:
+    runs-on: ubuntu-latest
+    env:
+      JAVARCHIVE_CI_SMOKE: '1'
+      POSTGRES_DB: javarchive_ci_test
+      COMPOSE_PROJECT_NAME: javarchive-ci-browser-${{ github.run_id }}-${{ github.run_attempt }}
+      POSTGRES_PASSWORD: ci_only_ephemeral_password
+      ADMIN_PASSWORD: ci_only_ephemeral_admin_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.56.0
+      - run: python -m playwright install --with-deps chromium firefox webkit
+      - run: docker compose up --build -d --wait --wait-timeout 180
+      - run: python scripts/ci/browser_smoke.py
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down -v
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Audit Python runtime and frontend dependency graph
+        shell: bash
+        run: |
+          mkdir -p audit
+          python -m venv /tmp/javarchive-audit
+          source /tmp/javarchive-audit/bin/activate
+          pip install -c backend/constraints-ci.txt ./packages/plugin-sdk ./plugins/official/metadata-tools ./backend
+          pip freeze --exclude-editable | grep -viE '^javarchive[-_= @]' > audit/python-runtime.txt
+          python -m venv /tmp/javarchive-auditor
+          /tmp/javarchive-auditor/bin/pip install pip-audit==2.9.0
+          set +e
+          /tmp/javarchive-auditor/bin/pip-audit -r audit/python-runtime.txt --no-deps --disable-pip --format json -o audit/python-audit.json > audit/python-audit.log 2>&1
+          py_status=$?
+          (cd frontend && npm install --ignore-scripts --no-audit --no-fund && npm audit --json > ../audit/npm-audit.json)
+          npm_status=$?
+          set -e
+          printf 'python_exit=%s\nnpm_exit=%s\n' "$py_status" "$npm_status" | tee audit/status.txt
+          # A nonzero exit can mean vulnerabilities or service failure. Report
+          # both as open review items, never claim a clean audit based on CI success.
+          if [ "$py_status" != 0 ] || [ "$npm_status" != 0 ]; then
+            echo "::warning::Dependency audit has findings or could not complete; stable release remains blocked pending review."
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audit-report
+          path: audit/
+          if-no-files-found: error
+          retention-days: 14
+
   candidate-artifact:
-    needs: [backend, frontend, integration, private-https]
+    needs: [backend, frontend, integration, private-https, browser, dependency-audit]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

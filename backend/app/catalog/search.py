@@ -85,21 +85,25 @@ def filtered(db, filters):
         alias_match = alias.c.name_key.contains(key, autoescape=True)
         if filters.mode == "fuzzy" and db.get_bind().dialect.name == "postgresql" and len(key) >= 3:
             alias_match = sa.or_(alias_match, alias.c.name_key.bool_op("%")(key))
-        refmatch = [
-            sa.exists(sa.select(alias.c.entity_id).where(alias.c.entity_id == w.c.id, alias_match)),
-            sa.exists(sa.select(t.studios_aliases.c.entity_id).where(
-                t.studios_aliases.c.entity_id == w.c.studio_id,
-                t.studios_aliases.c.name_key.contains(key, autoescape=True))),
-            sa.exists(sa.select(t.work_people.c.work_id).select_from(t.work_people.join(
+        # Independent candidate queries enable index use and avoid per-row
+        # correlated matching. IN deduplicates overlapping match paths.
+        candidates = [
+            sa.select(i.c.work_id).where(sa.or_(exact, i.c.value.contains(key, autoescape=True))),
+            sa.select(w.c.id).where(match),
+            sa.select(alias.c.entity_id).where(alias_match),
+            sa.select(w.c.id).select_from(w.join(t.studios_aliases,
+                w.c.studio_id == t.studios_aliases.c.entity_id)).where(
+                    t.studios_aliases.c.name_key.contains(key, autoescape=True)),
+            sa.select(t.work_people.c.work_id).select_from(t.work_people.join(
                 t.people_aliases, t.work_people.c.entity_id == t.people_aliases.c.entity_id)).where(
-                t.work_people.c.work_id == w.c.id,
-                t.people_aliases.c.name_key.contains(key, autoescape=True))),
+                    t.people_aliases.c.name_key.contains(key, autoescape=True)),
         ]
         for links, refs in ((t.work_people, t.people), (t.work_tags, t.tags)):
-            refmatch.append(sa.exists(sa.select(links.c.work_id).select_from(
+            candidates.append(sa.select(links.c.work_id).select_from(
                 links.join(refs, links.c.entity_id == refs.c.id)).where(
-                    links.c.work_id == w.c.id, refs.c.name_key.contains(key, autoescape=True))))
-        stmt = stmt.where(sa.or_(exact, i.c.value.contains(key, autoescape=True), match, *refmatch))
+                    refs.c.name_key.contains(key, autoescape=True)))
+        matches = sa.union_all(*candidates).subquery()
+        stmt = stmt.where(w.c.id.in_(sa.select(matches.c[0])))
     for field, value in (("studio_id", filters.studio_id), ("publisher_id", filters.publisher_id),
                          ("series_id", filters.series_id), ("source_id", filters.source_id)):
         if value:
@@ -136,8 +140,7 @@ def ordering(sort, q=""):
         alias = t.works_aliases
         rank = sa.case((t.work_identifiers.c.value == key, 0),
                        (sa.func.lower(t.works.c.title) == q.strip().lower(), 1),
-                       (sa.exists(sa.select(alias.c.entity_id).where(
-                           alias.c.entity_id == t.works.c.id, alias.c.name_key == key)), 2),
+                       (t.works.c.id.in_(sa.select(alias.c.entity_id).where(alias.c.name_key == key)), 2),
                        (t.work_identifiers.c.value.startswith(key, autoescape=True), 3),
                        else_=4)
         return (rank, t.works.c.id) if key else (t.works.c.id,)

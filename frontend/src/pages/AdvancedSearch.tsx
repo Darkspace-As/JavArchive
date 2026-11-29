@@ -53,12 +53,14 @@ function Calendar({choose}:{choose:(date:string)=>void}){
 }
 export function useSearch(filters:SearchFilters, extra:Record<string,string>,page:number,size:number,revision:number){
   const body=JSON.stringify({filters:{...filters,...extra},limit:size,offset:page*size})
-  const [state,setState]=useState<{data:{total:number;works:Work[]}|null;error:string;loading:boolean}>({data:null,error:'',loading:true})
-  useEffect(()=>{const controller=new AbortController();let active=true;setState({data:null,error:'',loading:true})
-    api<{total:number;works:Work[]}>('/search/works','POST',JSON.parse(body),false,controller.signal).then(data=>{if(active)setState({data,error:'',loading:false})}).catch(e=>{if(active)setState({data:null,error:errorText(e),loading:false})})
+  type Result={data:{total:number;works:Work[]}|null;error:string;loading:boolean}
+  const empty:Result={data:null,error:'',loading:true}
+  const [state,setState]=useState<{body:string;revision:number;result:Result}>({body,revision,result:empty})
+  useEffect(()=>{const controller=new AbortController();let active=true;const update=(result:Result)=>{if(active)setState({body,revision,result})};update({data:null,error:'',loading:true})
+    api<{total:number;works:Work[]}>('/search/works','POST',JSON.parse(body),false,controller.signal).then(data=>{update({data,error:'',loading:false})}).catch(e=>{update({data:null,error:errorText(e),loading:false})})
     return()=>{active=false;controller.abort()}
   },[body,revision])
-  return state
+  return state.body===body&&state.revision===revision?state.result:empty
 }
 export function AdvancedSearch({draft,change,apply}:{draft:SearchFilters;change:(f:SearchFilters)=>void;apply:(f:SearchFilters)=>void}){
   const t=useT()

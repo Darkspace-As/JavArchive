@@ -28,7 +28,7 @@ function RecordEditor({initial,reload}:{initial:PersonalRecord;reload:()=>void})
     setBusy(true);setError('');setNotice('')
     try{
       const body={favorite:v.favorite,rating:v.rating,watch_status:v.watch_status,note:v.note,personal_tags:v.personal_tags,revision:v.revision}
-      setV(await api<PersonalRecord>('/personal/works/'+v.work_id,'PUT',body));setNotice('个人记录已保存')
+      setV(await api<PersonalRecord>('/personal/works/'+v.work_id,'PUT',body));setNotice(t('个人记录已保存'))
     }catch(e){setError(errorText(e))}finally{setBusy(false)}
   }
   function addTag(){

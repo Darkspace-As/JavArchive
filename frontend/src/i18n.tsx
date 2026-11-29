@@ -2,6 +2,10 @@ import { createContext, useContext } from 'react'
 import type { ReactNode } from 'react'
 export type Locale='zh-CN'|'en'|'ja'
 const translations:Record<string,[string,string]>={
+  "个人记录已保存": ["Personal record saved","個人記録を保存しました"],
+  "收起筛选": ["Hide filters","絞り込みを閉じる"],
+  "高级筛选": ["Advanced filters","詳細条件"],
+
   "定时自动更新": ["Scheduled updates","定期自動更新"],
   "刷新状态": ["Refresh status","状態を更新"],
   "固定时间间隔，从保存或上次调度起计算；不是每天指定时刻。定时任务仅支持全量样本及增量模式。首次启用将在一个间隔后运行。": ["Fixed intervals from save or last dispatch, not a specific time of day. Supports full sample and incremental modes. The first run starts after one interval.","保存時または前回の起動時からの固定間隔です。毎日の時刻指定ではありません。全量サンプルと差分モードに対応し、初回は1間隔後に実行します。"],

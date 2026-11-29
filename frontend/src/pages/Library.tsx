@@ -42,7 +42,7 @@ export function Library({filter, clearFilter}: Props) {
         <small>{w.release_date || t('日期未填写')}{w.archived ? ' · '+t('已归档') : ''}</small>
       </button>)}</div>
     </State>
-    <div className="toolbar"><button disabled={!page||loading} onClick={()=>setPage(n=>n-1)}>{t('上一页')}</button><span>第 {page+1} 页 / {Math.max(1,Math.ceil((result?.total??0)/size))}</span><button disabled={loading||!result||(page+1)*size>=result.total} onClick={()=>setPage(n=>n+1)}>{t('下一页')}</button></div>
+    <div className="toolbar"><button disabled={!page||loading} onClick={()=>setPage(n=>n-1)}>{t('上一页')}</button><span>{t('第 {page} 页',{page:page+1})} / {Math.max(1,Math.ceil((result?.total??0)/size))}</span><button disabled={loading||!result||(page+1)*size>=result.total} onClick={()=>setPage(n=>n+1)}>{t('下一页')}</button></div>
   </Page>
 }
 function RefLabel({kind, id}: {kind: Kind; id: string}) {
@@ -70,7 +70,7 @@ export function WorkDetail({id, back, changed}: {id: string; back: () => void; c
           {issue && <p className="error">{issue}</p>}
           <dl><dt>{t("发行日期")}</dt><dd>{w.release_date || '—'}</dd><dt>{t("时长（分钟）")}</dt><dd>{w.duration_minutes ?? '—'}</dd>
           <dt>{t("说明")}</dt><dd className="preserve">{w.description || '—'}</dd>
-          {([['studios',w.studio_id],['publishers',w.publisher_id],['series',w.series_id],['sources',w.source_id]] as [Kind,string|null][]).map(([kind,rid]) => <div className="dlrow" key={kind}><dt>{kinds[kind]}</dt><dd>{rid ? <RefLabel kind={kind} id={rid}/> : '—'}</dd></div>)}
+          {([['studios',w.studio_id],['publishers',w.publisher_id],['series',w.series_id],['sources',w.source_id]] as [Kind,string|null][]).map(([kind,rid]) => <div className="dlrow" key={kind}><dt>{t(kinds[kind])}</dt><dd>{rid ? <RefLabel kind={kind} id={rid}/> : '—'}</dd></div>)}
           <dt>{t("人员")}</dt><dd>{w.people_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="people" id={rid}/></span>)}</dd>
           <dt>{t("分类")}</dt><dd>{w.tag_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="tags" id={rid}/></span>)}</dd>
           <dt>{t("来源记录")}</dt><dd>{w.source_reference || '—'}</dd></dl></div>
@@ -93,8 +93,8 @@ function ReferenceField({kind, value, onChange, multiple=false}: {
   const [q,setQ] = useState('')
   const {data, error, loading} = useData<Ref[]>('/references/' + kind + query({q,limit:100}))
   const [selected,setSelected] = useState('')
-  return <fieldset><legend>{kinds[kind]}</legend>
-    <div className="toolbar"><input aria-label={'搜索'+kinds[kind]} placeholder={t("搜索字典")} value={q} maxLength={250} onChange={e=>{setQ(e.target.value);setSelected('')}}/>
+  return <fieldset><legend>{t(kinds[kind])}</legend>
+    <div className="toolbar"><input aria-label={t('搜索')+' '+t(kinds[kind])} placeholder={t("搜索字典")} value={q} maxLength={250} onChange={e=>{setQ(e.target.value);setSelected('')}}/>
       <select aria-label={'选择'+kinds[kind]} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">{t("选择已有资料")}</option>
         {data?.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
       <button type="button" disabled={!selected || loading} onClick={()=>{onChange(multiple ? [...new Set([...value,selected])] : [selected]);setSelected('')}}>{t("关联")}</button></div>

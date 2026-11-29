@@ -1,0 +1,75 @@
+"""Real browser smoke, only on a disposable loopback Compose catalog."""
+import os
+
+from playwright.sync_api import expect, sync_playwright
+
+BASE = "http://127.0.0.1:8080"
+TITLE = "Synthetic browser fixture"
+NOTE = "Synthetic private note"
+
+
+def check_engine(engine, name):
+    browser = engine.launch(headless=True)
+    try:
+        context = browser.new_context(viewport={"width": 1440, "height": 900})
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(BASE)
+        page.locator(".login select").select_option("en")
+        page.get_by_label("Password", exact=True).fill(os.environ["ADMIN_PASSWORD"])
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        expect(page.get_by_role("button", name="Open library")).to_be_visible()
+        assert page.request.get(BASE + "/api/v1/auth/me").ok
+        created = page.request.post(BASE + "/api/v1/works", data={
+            "namespace": "browser", "identifier": name, "title": TITLE + " " + name})
+        assert created.status == 201, created.status
+        work = created.json()
+        page.get_by_role("button", name="Open library").click()
+        page.get_by_label("Search works", exact=True).fill(name)
+        page.get_by_role("button", name="Search", exact=True).click()
+        card = page.locator(".workcard").filter(has_text=TITLE + " " + name)
+        expect(card).to_have_count(1)
+        card.click()
+        page.get_by_label("Private notes", exact=True).fill(NOTE)
+        page.get_by_role("button", name="Save personal record", exact=True).click()
+        expect(page.get_by_text("Personal record saved", exact=True)).to_be_visible()
+        assert page.request.get(BASE + "/api/v1/personal/works/" + work["id"]).json()["note"] == NOTE
+        page.reload()
+        # Reload retains only the top-level view, not private detail IDs.
+        expect(page.get_by_label("Search works", exact=True)).to_be_visible()
+        assert "work_id" not in str(page.evaluate("history.state"))
+        page.locator(".desktop-sidebar").get_by_role("button", name="Settings", exact=True).click()
+        page.get_by_label("Language", exact=True).select_option("ja")
+        expect(page.locator("html")).to_have_attribute("lang", "ja")
+        page.get_by_label("表示言語", exact=True).select_option("en")
+        page.go_back()
+        expect(page.get_by_label("Search works", exact=True)).to_be_visible()
+        for width in (320, 390, 768, 1024, 1440):
+            page.set_viewport_size({"width": width, "height": 900})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), width
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.locator(".mobile-header").get_by_role("button", name="More").click()
+        expect(page.get_by_role("dialog")).to_be_visible()
+        page.get_by_role("dialog").get_by_role("button", name="Sign out", exact=True).click()
+        expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
+        assert page.request.get(BASE + "/api/v1/works").status == 401
+        assert not errors, errors[:3]
+        context.close()
+        print(f"{name}: login, search, detail, private note, navigation, translation, 5 viewports, logout passed.")
+    finally:
+        browser.close()
+
+
+def main():
+    if (os.getenv("JAVARCHIVE_CI_SMOKE") != "1" or
+            not os.getenv("POSTGRES_DB", "").endswith("_ci_test") or
+            not os.getenv("COMPOSE_PROJECT_NAME", "").startswith("javarchive-ci-")):
+        raise SystemExit("Browser smoke requires disposable CI")
+    with sync_playwright() as p:
+        for engine, name in ((p.chromium, "chromium"), (p.firefox, "firefox"), (p.webkit, "webkit")):
+            check_engine(engine, name)
+
+
+if __name__ == "__main__":
+    main()
