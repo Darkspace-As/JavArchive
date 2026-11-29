@@ -18,3 +18,6 @@ v0.3.1 初始支持离线合成 provider 的 full（完整的小批样本）与 
 
 ## v0.4.2
 来源配置增加 priority（0–100，默认50）及 merge_policy（fill_only 或 priority）。后台任务按字段处理，预览仍不写数据。策略修改使旧排队任务配置摘要失效；不会自动重新处理已同步批次。需要重新收集时，可改用全量来源或新建来源配置。
+
+## RC.3
+GET /providers 可列出已登记的内置在线来源及 feed_aliases，不返回 URL。JSON 配置只接受 feed 别名；模式为 incremental，每个别名一份来源配置，启用时最小间隔60秒。预览不写作品或游标，后台任务成功才提交资料及游标；失败保留游标并按策略重试。真实外部来源未配置；在线全量、lookup、repair、HTML 和认证接口不支持。详见 authorized-json-feed.md。

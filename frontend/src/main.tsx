@@ -41,7 +41,7 @@ function Home({navigate}:{navigate:(v:View)=>void}) {
   const stats=useData<Record<string,number>>('/stats')
   const personal=useData<{favorites:number;collections:number}>('/personal/summary')
   const quality=useData<{pending_conflicts:number}>('/quality/summary')
-  return <Page title="工作台" caption="JavArchive · v1.0.0-rc.2">
+  return <Page title="工作台" caption="JavArchive · v1.0.0-rc.3">
     <div className="dashboard-hero"><div><small>JavArchive / {t('工作区')}</small><h2>{t('开始管理')}</h2><p>{t('创建字典、录入作品，或从合法持有的结构化资料导入。')}</p></div>
       <div className="toolbar"><button className="primary" onClick={()=>navigate('works')}>{t('打开资料库')}</button><button onClick={()=>navigate('data')}>{t('数据导入')}</button></div></div>
     <h2>{t('资料库概览')}</h2><State loading={stats.loading} error={stats.error}>
@@ -63,7 +63,7 @@ function Settings({theme,change,locale,setLocale}:{theme:string;change:(t:string
     <label>{t('界面语言')}<select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select></label>
     <small>{t('语言覆盖导航、首页、登录、设置及公共状态；业务表单仍以中文为主。')}</small>
     <State loading={health.loading} error={health.error}><p>{t('后端版本')}：{health.data?.version} · {t('数据库')}：{health.data?.database}</p></State>
-    <p>{t('当前为单管理员、本机部署版本；真实在线来源仍待接入。')}</p></div><InstallPanel/></Page>
+    <p>{t('当前为单管理员、本机部署版本；授权在线来源须由服务器登记并验收。')}</p></div><InstallPanel/></Page>
 }
 const groups:[string,View[]][]=[['工作区',['home','works','personal']],['资料字典',['people','studios','publishers','series','tags','sources']],['管理工具',['data','plugins','collection','tasks','review','quality','system','settings']]]
 const symbols:Partial<Record<View,string>>={home:'⌂',works:'▤',personal:'☆',people:'◉',studios:'▥',publishers:'▧',series:'≡',tags:'◇',sources:'↗',data:'⇅',plugins:'⊞',collection:'◎',tasks:'◷',review:'✓',quality:'▦',system:'◈',settings:'⚙'}
@@ -101,7 +101,7 @@ function Workspace({locale,setLocale}:{locale:Locale;setLocale:(v:Locale)=>void}
   if(!ready)return <div className="login"><p role="status">{t('检查登录状态…')}</p></div>
   if(!user)return <>{error&&<div className="notice">{error} <button onClick={()=>setRetry(n=>n+1)}>{t('重试')}</button></div>}<Login onLogin={u=>{setUser(u);setError('');setView('home')}}/></>
   const logout=async()=>{try{await api('/auth/logout','POST');setUser(null);setView('home');setFilter(undefined);setError('')}catch(e){setError(errorText(e))}}
-  return <div className="shell"><a className="skip-link" href="#main-content">{t('跳转至内容')}</a><aside className="desktop-sidebar"><div className="brand">JavArchive <small>1.0.0-rc.2</small></div><Navigation view={view} navigate={navigate}/>
+  return <div className="shell"><a className="skip-link" href="#main-content">{t('跳转至内容')}</a><aside className="desktop-sidebar"><div className="brand">JavArchive <small>1.0.0-rc.3</small></div><Navigation view={view} navigate={navigate}/>
     <div className="account"><span>{user.username}</span><button onClick={()=>void logout()}>{t('退出')}</button></div></aside>
     <MobileNav view={view} navigate={navigate} logout={()=>void logout()} username={user.username}/>
     <main id="main-content" tabIndex={-1}><ConnectionNotice/>{error&&<p className="error">{error}</p>}{view==='home'?<Home navigate={navigate}/>:view==='works'?<Library key={filter?.id??'all'} filter={filter} clearFilter={()=>setFilter(undefined)}/>:

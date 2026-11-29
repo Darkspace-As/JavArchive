@@ -18,3 +18,6 @@ GET /api/v1/plugins；PUT /api/v1/plugins/{id}/config；POST /api/v1/plugins/{id
 
 ## SDK 1.2（v0.4.1）
 ProviderRequest 增加可选 cursor，PluginResult 增加可选 next_cursor（各最多 500 字符，非空）。支持 incremental 的 provider 必须在成功结果中返回 next_cursor；有输出时不得与输入游标相同，无输出时可保持不变。旧插件可省略这些字段；核心不会对非增量来源传入 cursor。游标应是非秘密的不透明进度标记，绑定插件版本与配置。来源预览与插件中心直接运行不推进来源游标；仅后台成功事务推进。内置 Synthetic 的增量模式按 count 和 batch_size 分页离线合成样本。
+
+## RC.3
+内置 javarchive.authorized-json 为唯一新增在线 provider，由核心显式注册，不接受任意第三方网络插件。只从服务器登记的 HTTPS JSON 端点按别名读取；插件中心禁止直接运行，必须通过授权来源、预览或任务。SDK v1.2 既有游标契约保持不变。详见 authorized-json-feed.md。其他网络权限与隔离仍待 RC.5。

@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from app.catalog.schemas import WorkInput
 from app.catalog.tables import source_profiles as table
+from app.catalog.tables import collection_tasks
 from app.plugins import service as plugins
 from app.plugins.registry import discover
 from app.sources.cursor import current
@@ -78,7 +79,8 @@ def validate(body):
         clean = plugin.config_model.model_validate(body.config).model_dump(mode="json")
     except ValidationError as exc:
         raise HTTPException(422, "Invalid provider configuration") from exc
-    validate_binding(plugin, clean, body.min_interval_seconds)
+    if body.enabled or plugin.manifest.id != http_feed.FEED_ID:
+        validate_binding(plugin, clean, body.min_interval_seconds)
     if len(json.dumps(clean).encode()) > 32768:
         raise HTTPException(422, "Provider configuration too large")
     return clean
@@ -88,6 +90,14 @@ def save(db, body, source_id=None):
     clean = validate(body)
     values = body.model_dump(mode="json")
     values["config"] = clean
+    if body.plugin_id == http_feed.FEED_ID:
+        # Serialize alias assignment in PostgreSQL. One profile per feed alias.
+        if db.get_bind().dialect.name == "postgresql":
+            db.execute(sa.text("SELECT pg_advisory_xact_lock(672703)"))
+        others = db.execute(sa.select(table.c.id, table.c.config).where(
+            table.c.plugin_id == http_feed.FEED_ID)).mappings()
+        if any(r["id"] != source_id and r["config"].get("feed") == clean["feed"] for r in others):
+            raise HTTPException(409, "Feed alias already has a source profile")
     if source_id is None:
         source_id = uuid4()
         db.execute(table.insert().values(id=source_id, **values))
@@ -131,6 +141,12 @@ def preview(db, source_id, request):
         raise HTTPException(422, "Provider input or configuration invalid") from exc
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(seconds=row["min_interval_seconds"])
+    if row["plugin_id"] == http_feed.FEED_ID:
+        recent = db.scalar(sa.select(sa.func.max(collection_tasks.c.last_attempt_at)).where(
+            collection_tasks.c.source_id == source_id))
+        if recent and (recent if recent.tzinfo else recent.replace(tzinfo=timezone.utc)) > cutoff:
+            db.rollback()
+            raise HTTPException(429, "Source request interval has not elapsed")
     acquired = db.execute(table.update().where(
         table.c.id == source_id, table.c.enabled.is_(True), table.c.authorized.is_(True),
         sa.or_(table.c.last_preview_at.is_(None), table.c.last_preview_at <= cutoff),

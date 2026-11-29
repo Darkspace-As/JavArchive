@@ -61,6 +61,7 @@ function PluginDetail({initial,back}:{initial:Plugin;back:()=>void}) {
     } catch(e){setError(errorText(e))} finally{setBusy(false)}
   }
   async function run(mode:'preview'|'import') {
+    if(p.source_only)return
     if(mode==='import'&&!window.confirm('将插件本次输出导入资料库？重复编号将跳过。'))return
     setBusy(true);setError('');setNotice('');setResult(null)
     try{setResult(await api<Result>(root+'/run','POST',{mode,payload:jsonObject(payload)}));setNotice(mode==='preview'?'预览完成，未写入资料库':'导入完成')}
@@ -75,11 +76,12 @@ function PluginDetail({initial,back}:{initial:Plugin;back:()=>void}) {
       <button className="primary" disabled={busy} onClick={save}>保存配置</button>
     </div>
     <div className="panel form"><h2>执行插件</h2>
+      {p.source_only&&<p>此插件仅能通过已授权来源配置运行，请前往数据采集中心。</p>}
       <label>输入 JSON<textarea value={payload} onChange={e=>{setPayload(e.target.value);setResult(null)}} disabled={busy}/></label>
       <details><summary>输入规范</summary><pre>{JSON.stringify(p.input_schema,null,2)}</pre></details>
       <p>预览不写入资料库；导入会重新运行插件。当前仅适用可信插件与小批量资料。</p>
-      <div className="toolbar"><button disabled={busy||!p.enabled||dirty} onClick={()=>run('preview')}>预览</button>
-      <button className="primary" disabled={busy||!p.enabled||dirty} onClick={()=>run('import')}>执行并导入</button></div>
+      <div className="toolbar"><button disabled={busy||!p.enabled||dirty||p.source_only===true} onClick={()=>run('preview')}>预览</button>
+      <button className="primary" disabled={busy||!p.enabled||dirty||p.source_only===true} onClick={()=>run('import')}>执行并导入</button></div>
       {dirty&&<small>运行前请保存配置。</small>}
       {notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="error">{error}</p>}
       {result&&<><p>输出 {result.produced} 条 · 新增 {result.created} 条 · 跳过 {result.skipped} 条</p>

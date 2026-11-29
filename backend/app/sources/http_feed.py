@@ -19,9 +19,14 @@ MAX_BYTES = 1_000_000
 MAX_PAGE = 100
 MIN_INTERVAL = 60
 TRANSIENT_EXIT = 75
+RATE_LIMIT_EXIT = 76
 
 
 class FeedTemporaryError(Exception):
+    pass
+
+
+class FeedRateLimited(FeedTemporaryError):
     pass
 
 
@@ -48,6 +53,7 @@ def endpoints():
                 or parsed.query or parsed.fragment or "?" in url or "#" in url
                 or not re.fullmatch(r"[a-zA-Z0-9.-]+", parsed.hostname)
                 or "." not in parsed.hostname or parsed.hostname.endswith(".")
+                or not re.search(r"[a-z]", parsed.hostname.rsplit(".", 1)[-1])
                 or not parsed.path.startswith("/") or parsed.path.startswith("//")
                 or "\\" in url or parsed.netloc.lower() not in
                 (parsed.hostname, parsed.hostname + ":443")):
@@ -68,11 +74,11 @@ def binding(config):
 
 def addresses(host):
     # Resolve once and connect directly to a validated address, not the hostname.
-    answers = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    answers = socket.getaddrinfo(host, 443, family=socket.AF_INET, type=socket.SOCK_STREAM)
     result = []
     for answer in answers:
         addr = ipaddress.ip_address(answer[4][0])
-        if (not addr.is_global or addr.is_multicast or addr.is_reserved
+        if (addr.version != 4 or not addr.is_global or addr.is_multicast or addr.is_reserved
                 or getattr(addr, "ipv4_mapped", None) is not None
                 or getattr(addr, "scope_id", None) is not None):
             raise ValueError("Non-public feed address rejected")
@@ -110,7 +116,9 @@ def fetch_page(url, cursor):
                 "User-Agent": "JavArchive-authorized-feed/1.0",
             })
             response = conn.getresponse()
-            if response.status in (408, 429, 500, 502, 503, 504):
+            if response.status == 429:
+                raise FeedRateLimited("Feed rate limited")
+            if response.status in (408, 500, 502, 503, 504):
                 raise FeedTemporaryError("Temporary feed response")
             if response.status != 200:
                 raise ValueError("Feed response rejected")

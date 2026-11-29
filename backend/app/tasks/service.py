@@ -214,6 +214,11 @@ def execute_claim(db, task_id, token):
                                 timedelta(seconds=row["min_interval_seconds"]))
         if row["last_status"] == "running" and row["last_preview_at"]:
             next_time = max(next_time, utc(row["last_preview_at"])+timedelta(seconds=30))
+        if row["plugin_id"] == http_feed.FEED_ID:
+            recent = db.scalar(sa.select(sa.func.max(tasks.c.last_attempt_at)).where(
+                tasks.c.source_id == row["id"]))
+            if recent:
+                next_time = max(next_time, utc(recent) + timedelta(seconds=minimum_delay))
         if job["last_attempt_at"]:
             next_time = max(next_time, utc(job["last_attempt_at"]) +
                             timedelta(seconds=minimum_delay))
@@ -257,7 +262,10 @@ def execute_claim(db, task_id, token):
              "Source configuration changed or validation failed" if exc.status_code in (409, 422)
              else "Source or provider unavailable")
     except CalledProcessError as exc:
-        transient = exc.returncode == http_feed.TRANSIENT_EXIT and row["plugin_id"] == http_feed.FEED_ID
+        transient = (exc.returncode in (http_feed.TRANSIENT_EXIT, http_feed.RATE_LIMIT_EXIT)
+                     and row["plugin_id"] == http_feed.FEED_ID)
+        if transient and exc.returncode == http_feed.RATE_LIMIT_EXIT:
+            minimum_delay = max(minimum_delay, 300)
         fail(db, task_id, token, "feed_temporary" if transient else "plugin_exit",
              "Temporary feed failure" if transient else "Provider process failed",
              retryable=transient, minimum_delay=minimum_delay)

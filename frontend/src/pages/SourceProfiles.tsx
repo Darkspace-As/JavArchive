@@ -77,7 +77,7 @@ function Editor({providers,initial,close}:{providers:Provider[];initial?:Profile
   return <Page title={saved?'配置来源':'新建来源'} caption="仅使用已审核插件和服务器批准的来源" action={<button onClick={close}>返回</button>}>
     <form className="panel form" onSubmit={e=>{e.preventDefault();void save()}}>
       <label>来源名称<input required maxLength={250} value={form.name} onChange={e=>change({name:e.target.value})}/></label>
-      <label>来源插件<select value={form.plugin_id} onChange={e=>{const p=providers.find(x=>x.manifest.id===e.target.value);change({plugin_id:e.target.value,mode:p?.capabilities.modes[0]??'full',fields:[],enabled:false,authorized:false,authorization_note:''});setConfig(JSON.stringify(p?.feed_aliases?.length?{feed:p.feed_aliases[0]}:{},null,2))}}>
+      <label>来源插件<select value={form.plugin_id} onChange={e=>{const p=providers.find(x=>x.manifest.id===e.target.value);change({plugin_id:e.target.value,mode:p?.capabilities.modes[0]??'full',fields:[],enabled:false,authorized:false,authorization_note:'',min_interval_seconds:p?.capabilities.offline===false?Math.max(60,form.min_interval_seconds):form.min_interval_seconds});setConfig(JSON.stringify(p?.feed_aliases?.length?{feed:p.feed_aliases[0]}:{},null,2))}}>
         {!provider&&<option value={form.plugin_id}>当前插件不可用</option>}{providers.map(p=><option key={p.manifest.id} value={p.manifest.id}>{p.manifest.name}</option>)}</select></label>
       <label>采集模式<select value={form.mode} onChange={e=>change({mode:e.target.value})}>{provider?.capabilities.modes.map(m=><option key={m} value={m}>{modeNames[m]??m}</option>)}</select></label>
       <fieldset><legend>字段选择</legend><p>编号、命名空间和名称必选；其他字段按插件支持范围配置。</p>

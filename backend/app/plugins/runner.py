@@ -6,7 +6,7 @@ import resource
 from javarchive_sdk import PluginResult
 
 from app.plugins.registry import discover
-from app.sources.http_feed import FeedTemporaryError, TRANSIENT_EXIT
+from app.sources.http_feed import FeedRateLimited, FeedTemporaryError, RATE_LIMIT_EXIT, TRANSIENT_EXIT
 
 
 def main():
@@ -19,6 +19,8 @@ def main():
     payload = plugin.input_model.model_validate(request["payload"])
     try:
         result = plugin.run(config, payload)
+    except FeedRateLimited:
+        sys.exit(RATE_LIMIT_EXIT)
     except FeedTemporaryError:
         sys.exit(TRANSIENT_EXIT)
     validated = PluginResult.model_validate(result.model_dump())

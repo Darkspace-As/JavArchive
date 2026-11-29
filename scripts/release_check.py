@@ -5,8 +5,8 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.0.0-rc.2"
-PY_VERSION = "1.0.0rc2"
+VERSION = "1.0.0-rc.3"
+PY_VERSION = "1.0.0rc3"
 HEAD = "0011_system"
 
 
