@@ -6,7 +6,7 @@
 
 独立、自托管、可扩展的资料数据库与个人管理工作区。
 
-`v1.0.0-rc.8` · Release candidate · Private project
+`v1.0.0-rc.9` · Release candidate · Private project
 
 [安装部署](docs/deployment/local.md) · [使用指南](docs/guide/user-guide.md) · [发布验收](docs/development/release-acceptance.md) · [更新记录](CHANGELOG.md)
 
@@ -16,7 +16,11 @@
 
 JavArchive 将结构化资料、检索、插件、任务调度和私人记录集中在同一工作区。无需依赖本地媒体文件。默认单管理员、仅本机访问。
 
-**当前状态：发布候选版本，不是正式稳定版。** RC.7 已通过完整 CI（66 后端、8 前端、8 运维测试）。RC.8 新增可选私网 HTTPS 网关及私有镜像归档构建，待本次 CI；未执行实际外部部署。真实外部来源、实机和私有 HTTPS 仍待验收。
+**当前状态：发布候选版本，不是正式稳定版。** RC.8 已通过全部 5 项 CI（66 后端、8 前端、19 运维测试，含真实隔离 HTTPS 与加密恢复）。RC.9 重构搜索查询并新增三浏览器与依赖审计，待本次 CI。实际授权来源、设备、生产私网与未达标性能仍为正式发布阻塞项。
+
+## 正式发布验收
+
+以 [当前发布验收清单](docs/development/release-acceptance.md) 为准；源码候选产物不等于稳定 Release。没有自动发布镜像、部署服务器或正式 tag。
 
 ## 功能
 

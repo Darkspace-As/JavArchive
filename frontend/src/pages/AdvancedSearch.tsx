@@ -85,7 +85,7 @@ export function AdvancedSearch({draft,change,apply}:{draft:SearchFilters;change:
   }
   return <><form className="panel form" onSubmit={e=>{e.preventDefault();submit(draft)}}>
     <div className="toolbar"><input aria-label={t("搜索作品")} placeholder={t("名称、编号、人员、标签或说明")} maxLength={250} value={draft.q} onChange={e=>{patch('q',e.target.value);setSuggest(false)}}/>
-      <button className="primary">{t("搜索")}</button><button type="button" disabled={draft.q.trim().length<2} onClick={()=>setSuggest(!suggest)}>{t("搜索建议")}</button><button type="button" onClick={()=>setOpen(!open)}>{open?'收起筛选':'高级筛选'}</button><button type="button" onClick={()=>setCalendar(!calendar)}>{t("发行日历")}</button></div>
+      <button className="primary">{t("搜索")}</button><button type="button" disabled={draft.q.trim().length<2} onClick={()=>setSuggest(!suggest)}>{t("搜索建议")}</button><button type="button" onClick={()=>setOpen(!open)}>{t(open?'收起筛选':'高级筛选')}</button><button type="button" onClick={()=>setCalendar(!calendar)}>{t("发行日历")}</button></div>
     {suggest&&<State loading={suggestions.loading} error={suggestions.error} empty={suggestions.data?.length===0}>{suggestions.data?.map(s=><button key={s.id} type="button" onClick={()=>{const f={...draft,q:s.identifier,sort:'relevance'};change(f);apply(f);setSuggest(false)}}>{s.identifier} · {s.title}</button>)}</State>}
     <div className="toolbar"><label>{t("排序")} <select value={draft.sort} onChange={e=>{const f={...draft,sort:e.target.value};change(f);apply(f)}}>{Object.entries(sorts).map(([k,v])=><option key={k} value={k}>{t(v)}</option>)}</select></label>
       <label className="inline"><input type="checkbox" checked={draft.include_archived} onChange={e=>patch('include_archived',e.target.checked)}/>{t("含归档")}</label>

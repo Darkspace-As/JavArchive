@@ -27,3 +27,6 @@ RC.3 新增通用授权 JSON 增量适配器，但尚未登记任何真实在线
 
 ## RC.7 使用体验
 登录页与系统设置均可切换简体中文、English、日本語。主要业务静态文字和部分状态已翻译，原始数据、API提示、部分动态提示仍保持原文。浏览器前进/返回用于顶层页面，不保存筛选或作品详情。手机底部导航、平板横屏紧凑侧栏。需实际设备验收。
+
+## RC.9 验收与部署
+稳定版发布之前仍是候选版本。安装见 ../deployment/local.md，私网 HTTPS 见 ../deployment/private-access.md，镜像见 ../deployment/images.md，备份及恢复见 ../deployment/backup.md，插件见 ../plugins/operations.md。实际设备/服务器验收见 ../development/manual-acceptance.md。浏览器自动化不能替代 iPhone/iPad 实机；不要向测试库导入个人资料。

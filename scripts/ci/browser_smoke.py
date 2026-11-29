@@ -54,6 +54,20 @@ def check_engine(engine, name):
         page.get_by_role("dialog").get_by_role("button", name="Sign out", exact=True).click()
         expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
         assert page.request.get(BASE + "/api/v1/works").status == 401
+        page.wait_for_function("navigator.serviceWorker.controller !== null", timeout=20000)
+        cached = page.evaluate("""async () => {
+          const paths = [];
+          for (const name of await caches.keys()) {
+            if (!name.startsWith('javarchive-offline-')) continue;
+            const cache = await caches.open(name);
+            for (const req of await cache.keys()) paths.push(new URL(req.url).pathname);
+          }
+          return paths;
+        }""")
+        assert cached == ["/offline.html"], cached
+        context.set_offline(True)
+        page.reload(wait_until="domcontentloaded")
+        expect(page.get_by_text("Offline. Reconnect to your server and reload.", exact=True)).to_be_visible()
         assert not errors, errors[:3]
         context.close()
         print(f"{name}: login, search, detail, private note, navigation, translation, 5 viewports, logout passed.")

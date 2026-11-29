@@ -23,6 +23,6 @@ def health():
     result = Health(
         status="ok" if ready else "unavailable",
         database="connected" if ready else "unavailable",
-        version="1.0.0-rc.8",
+        version="1.0.0-rc.9",
     )
     return JSONResponse(status_code=200 if ready else 503, content=result.model_dump())
