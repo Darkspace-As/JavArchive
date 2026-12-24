@@ -1,8 +1,12 @@
 """Persistent private preview in a dedicated Linux instance with preloaded images."""
+import http.client
+import ipaddress
 import json
 import os
 import secrets
 import signal
+import socket
+import ssl
 import subprocess
 import time
 import urllib.request
@@ -98,6 +102,60 @@ def tail_status():
     return json.loads(result.stdout)
 
 
+def https_health(status, host):
+    """Perform a real handshake through the local userspace Tailscale endpoint."""
+    addresses = status["Self"].get("TailscaleIPs") or []
+    if not addresses:
+        return False
+    try:
+        address = str(ipaddress.ip_address(addresses[0]))
+        client, relay = socket.socketpair()
+        with client, relay:
+            client.settimeout(12)
+            process = subprocess.Popen(
+                ["tailscale", "nc", address, "8443"], stdin=relay, stdout=relay,
+                stderr=subprocess.DEVNULL,
+            )
+            try:
+                relay.close()
+                context = ssl.create_default_context()
+                with context.wrap_socket(client, server_hostname=host) as channel:
+                    channel.sendall((
+                        f"GET /api/v1/health HTTP/1.1\r\nHost: {host}:8443\r\n"
+                        "Connection: close\r\n\r\n"
+                    ).encode("ascii"))
+                    with http.client.HTTPResponse(channel) as response:
+                        response.begin()
+                        if response.status != 200:
+                            return False
+                        health = json.loads(response.read(4096))
+                        return (isinstance(health, dict) and health.get("status") == "ok"
+                                and health.get("database") == "connected")
+            finally:
+                stop(process)
+    except (OSError, ValueError, http.client.HTTPException, subprocess.SubprocessError):
+        return False
+
+
+class GatewayCheck:
+    """Keep the foreground proxy alive while certificate issuance is pending."""
+
+    def __init__(self):
+        self.next_check = 0.0
+        self.verified = False
+        self.delay = 15
+
+    def update(self, status, host):
+        if time.monotonic() >= self.next_check:
+            self.verified = https_health(status, host)
+            self.next_check = time.monotonic() + (120 if self.verified else self.delay)
+            self.delay = 15 if self.verified else min(self.delay * 2, 300)
+        if self.verified:
+            save("ready", "https://" + host + ":8443/")
+        else:
+            save("tls")
+
+
 def stop(child):
     if child is not None and child.poll() is None:
         child.terminate()
@@ -117,6 +175,7 @@ def main():
     (STATE / "pid").write_text(str(os.getpid()), encoding="ascii")
     signal.signal(signal.SIGTERM, lambda *_: exit_cleanly())
     gateway = None
+    check = GatewayCheck()
     try:
         save("starting")
         preview.preflight()
@@ -152,7 +211,7 @@ def main():
                         stage = "https"
                     elif gateway is not None and gateway.poll() is None:
                         if route_ready(serve_config(), host):
-                            save("ready", "https://" + host + ":8443/")
+                            check.update(status, host)
                             time.sleep(6)
                             continue
                         stage = "route"
@@ -160,6 +219,7 @@ def main():
                         stage = "route"
                     else:
                         save("publishing")
+                        check = GatewayCheck()
                         gateway = subprocess.Popen(PROXY, stdin=subprocess.DEVNULL,
                                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                         time.sleep(4)

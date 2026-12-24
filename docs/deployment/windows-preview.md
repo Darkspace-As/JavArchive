@@ -8,7 +8,7 @@
 - 独立 Ubuntu 24.04 实例名为 `JavArchive`，源文件在 `/opt/javarchive`。Docker 只在实例内提供 Unix 套接字。Compose 项目名为 `javarchive-phone-preview`，数据库卷为 `javarchive-phone-preview_postgres_data`。Windows Docker Desktop 的引擎、凭据和卷不参与部署。
 - 电脑本地地址为 `127.0.0.1:18088`。API 限制 Host、Origin 和 Secure Cookie。只用面板显示的私网 HTTPS 地址登录。Tailscale 在该实例内运行 userspace 模式，不接管 Windows DNS、系统代理或其他设备的路由。只申请 TCP 8443 的 [Serve](https://tailscale.com/docs/features/tailscale-serve) 私网转发。访问范围仍由私网的访问策略决定。
 - 管理口令、数据库密钥和首次绑定记录在 Linux 的 `/var/lib/private-preview`，节点状态在 `/var/lib/tailscale`。权限分别限制在目录 0700、机密文件 0600。具有本机用户、WSL root 或 Docker 控制权限的人有能力访问这些文件或容器环境。避免把电脑账号提供给其他人。
-- 主机名、节点 ID 或用户 ID 改变时，监控程序停止自己的转发，其他已有 Serve 规则不会被清空。控制面板显示「手机入口已开启」表示本地路由和 API 检查已通过。仍需在两台设备验证 DNS、证书、实际登录和共享数据。
+- 主机名、节点 ID 或用户 ID 改变时，监控程序停止自己的转发，其他已有 Serve 规则不会被清空。控制面板显示「手机入口已开启」表示专用节点通过 Tailscale 自身地址完成了证书链、主机名和 HTTPS 健康检查。此检查未覆盖手机侧 DNS、访问策略及 Safari，仍需在两台设备验证。
 - 开启 HTTPS 前，请了解[证书透明度](https://tailscale.com/docs/how-to/set-up-https-certificates)会公开申请证书的设备域名，选择不含个人信息的名称。节点断线时后台定时重查。电脑休眠、停机或执行 WSL 全局关机都会中断访问。没有设置 Windows 登录时自动运行。
 
 ## 本机检查
@@ -19,12 +19,14 @@
 wsl.exe -d JavArchive -- /usr/local/sbin/ja-control status
 wsl.exe -d JavArchive -- docker ps -a --format "{{.Names}} {{.Status}} {{.Ports}}"
 wsl.exe -d JavArchive -- curl -fsS http://127.0.0.1:18088/api/v1/health
-wsl.exe -d JavArchive -- tailscale serve status
+wsl.exe -d JavArchive -- tailscale serve status --json
 wsl.exe -d JavArchive -- /usr/local/sbin/ja-control stop
 wsl.exe -d JavArchive -- /usr/local/sbin/ja-control start
 ```
 
-`https` 表示等待私网 HTTPS 授权。若点击授权按钮后仍停留在此状态，在 [DNS 页面](https://login.tailscale.com/admin/dns)核对 HTTPS Certificates。账户受组织管理时需管理员操作。`route` 表示转发配置与预期不符。先核查已有路由，避免重置他人配置。
+`https` 表示等待私网 HTTPS 授权。若点击授权按钮后仍停留在此状态，在 [DNS 页面](https://login.tailscale.com/admin/dns)核对 HTTPS Certificates。账户受组织管理时需管理员操作。
+
+`tls` 表示已授权，尚未通过实际 TLS 连接检查。此期间保留前台 Serve，按 15 秒至 5 分钟间隔退避重试，通过后每两分钟复查。不要关闭证书验证。查看前台配置时使用上方 JSON 命令里的 Foreground 字段，实测此版本的纯文本命令可能显示空结果。`route` 表示转发配置与预期不符。先核查已有路由，避免重置他人配置。
 
 ## 恢复及更新
 

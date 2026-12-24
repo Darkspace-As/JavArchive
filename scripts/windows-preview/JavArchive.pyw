@@ -43,9 +43,13 @@ actions = {
         "点击下方按钮，在 Tailscale 确认启用 Serve 和 HTTPS。\n证书会公开随机设备域名。资料库仅在私网内可访问。",
     ),
     "publishing": ("正在连接私网", "正在核对 Tailscale Serve 转发规则。"),
+    "tls": (
+        "正在验证 HTTPS",
+        "正在检查证书和私网服务。首次签发可能需要几分钟，程序会自动重试。请勿忽略证书警告。",
+    ),
     "ready": (
         "手机入口已开启",
-        "在 iPhone 或 iPad 打开 Tailscale，连接同一账号。\n用相机扫码后在 Safari 打开。首次申请证书可能需等待片刻。",
+        "在 iPhone 或 iPad 打开 Tailscale，连接同一账号。\n用相机扫码后在 Safari 打开，再用下方的账号和口令登录。",
     ),
     "offline": ("私网离线", "请检查这台电脑的网络，恢复后会自动重连。"),
     "identity": (

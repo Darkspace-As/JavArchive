@@ -1,4 +1,5 @@
 import json
+import ssl
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -90,13 +91,9 @@ def test_never_publish_with_other_serve_config_or_without_consent(state, monkeyp
     monkeypatch.setattr(
         node,
         "subprocess",
-        SimpleNamespace(
-            Popen=lambda *a, **k: pytest.fail(), SubprocessError=RuntimeError
-        ),
+        SimpleNamespace(Popen=lambda *a, **k: pytest.fail(), SubprocessError=RuntimeError),
     )
-    monkeypatch.setattr(
-        node, "signal", SimpleNamespace(SIGTERM=15, signal=lambda *args: None)
-    )
+    monkeypatch.setattr(node, "signal", SimpleNamespace(SIGTERM=15, signal=lambda *args: None))
 
     def progress(_):
         calls.append(json.loads((state / "stage.json").read_text())["stage"])
@@ -114,3 +111,52 @@ def test_never_publish_with_other_serve_config_or_without_consent(state, monkeyp
         node.os.umask(old)
     assert calls == ["https", "route"]
     assert not Path(state / "pid").exists()
+
+
+def test_tls_pending_retries_and_revokes_stale_ready(state, monkeypatch):
+    clock = [0]
+    checks = iter([False, False, True, False])
+    monkeypatch.setattr(node, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(node, "https_health", lambda *_: next(checks))
+    probe = node.GatewayCheck()
+    for second, expected in [
+        (0, "tls"),
+        (14, "tls"),
+        (15, "tls"),
+        (44, "tls"),
+        (45, "ready"),
+        (164, "ready"),
+        (165, "tls"),
+    ]:
+        clock[0] = second
+        probe.update({}, "shelf.example.ts.net")
+        actual = json.loads((state / "stage.json").read_text())
+        assert actual["stage"] == expected
+        assert actual["url"] == (
+            "https://shelf.example.ts.net:8443/" if expected == "ready" else ""
+        )
+
+
+def test_failed_cert_never_triggers_http_fallback(monkeypatch):
+    stopped = []
+    status = {"Self": {"TailscaleIPs": ["100.64.0.1"]}}
+    host = "shelf.example.ts.net"
+
+    def fail_handshake(client, server_hostname):
+        assert server_hostname == host
+        raise ssl.SSLCertVerificationError("untrusted")
+
+    def start(args, **kwargs):
+        assert args == ["tailscale", "nc", "100.64.0.1", "8443"]
+        return "child"
+
+    monkeypatch.setattr(node.subprocess, "Popen", start)
+    monkeypatch.setattr(node, "stop", stopped.append)
+    monkeypatch.setattr(
+        node.ssl,
+        "create_default_context",
+        lambda: SimpleNamespace(wrap_socket=fail_handshake),
+    )
+    assert not node.https_health(status, host)
+    assert stopped == ["child"]
+    assert not node.https_health({"Self": {}}, host)

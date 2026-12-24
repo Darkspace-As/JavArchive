@@ -11,13 +11,13 @@
 | Docker 全栈 | 通过 | [隔离环境](docker-assurance.md) 8 个服务角色，迁移退出 0，其余运行。仅回环发布私有 HTTPS |
 | PostgreSQL | 通过 | 旧库升级、重复迁移、服务重启、独立恢复，比较整行数据。[输出](../devlog/evidence/docker-round2.txt) |
 | Swift HTTPS | 核心通过 | 检查连接与心跳、两会话刷新、第三会话按 Web 协议提交冲突、拒绝账号、证书错误、断网和退出。过期另用 API 验证。[结果](../devlog/evidence/swift-gateway.txt) |
-| 手机 Web 预览 | 局部通过 | [Windows 专用节点](../deployment/windows-preview.md) 已运行，Tailscale 已登录，MagicDNS 开启。受账户 HTTPS 授权阻塞，尚未实测 Serve |
-| 真实 iPhone / iPad 共享 | 待验证 | Web 等待私网证书与两台设备连接，原生还需签名安装 |
+| 手机 Web 预览 | 节点通过 | [专用节点](../deployment/windows-preview.md) 已获授权。经 Tailscale Serve 实测 TLS 1.3、页面、数据库健康、两个登录会话、资料查询、退出及失效。见[实测记录](../devlog/windows-preview.md) |
+| 真实 iPhone / iPad 共享 | 待验证 | 电脑自测已通过。尚需两台设备在同一私网验证 Safari 登录、编辑与刷新。原生仍需签名安装 |
 | 加密备份、迁移 | 核心通过 | [四组容量与恢复](local-capacity.md)，Linux Swift Release。iOS 文件选择、取消、导出失败及独立安装恢复未验 |
 | TVmaze | 通过 | 实际 HTTPS 预览 10 条，选 768。独立 Worker 新增、补全、跳过各 1，保留个人数据 |
 | JavDB | 未接通 | [作品资料和账号认证分开验收](../plugins/javdb-acceptance.md)。官网和书签仅作人工引用 |
 | 离线能力 | 局部 | 同一会话当前页网络失败可继续看上次结果。无跨启动服务端缓存、离线提交队列或双向同步。[隔离设计](../adr/0004-online-and-device.md) |
-| 自动回归 | 分环境通过 | Python 后端 72、运维 50。Swift 16 个用例中 14 项一起通过，2 个环境用例单跑通过。SwiftUI 语法通过，未做 Apple 类型检查 |
+| 自动回归 | 分环境通过 | Python 后端 72、运维 52。Swift 16 个用例中 14 项一起通过，2 个环境用例单跑通过。SwiftUI 语法通过，未做 Apple 类型检查 |
 | 前端构建 | 通过 | 从实际 Web 容器提取 9 个静态文件，逐个比对 HTTPS 响应。未重跑上一轮三浏览器 UI |
 | 安全和发行 | 阻塞 | Pillow 13.0.0 仍有 [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)，尚无公告修复版本。保留审计、性能及正式发行门槛 |
 
