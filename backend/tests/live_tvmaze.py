@@ -1,8 +1,11 @@
 """Opt-in live acceptance. Run only against a fresh, disposable PostgreSQL database."""
 import os
+import socket
+import ssl
 import time
 from uuid import uuid4
 
+import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -15,7 +18,17 @@ def main():
     if (os.getenv("JAVARCHIVE_LIVE_TVMAZE") != "1"
             or not os.getenv("POSTGRES_DB", "").endswith("_ci_test")):
         raise SystemExit("Requires explicit permission and disposable test database")
-    with TestClient(app, base_url="http://localhost/api/v1/") as client:
+    remote = os.getenv("JAVARCHIVE_COMPOSE_TLS") == "1"
+    if remote:
+        if (not os.getenv("COMPOSE_PROJECT_NAME", "").startswith("javarchive-ci-")
+                or socket.gethostbyname("archive.test") != "127.0.0.1"):
+            raise SystemExit("Only an isolated test stack on loopback is supported")
+        tls = ssl.create_default_context(cafile=os.path.join(os.environ["PRIVATE_TLS_DIR"], "cert.pem"))
+        session = httpx.Client(base_url="https://archive.test:56456/api/v1/", verify=tls,
+                               trust_env=False, timeout=25)
+    else:
+        session = TestClient(app, base_url="http://localhost/api/v1/")
+    with session as client:
         def call(method, path, body=None):
             r = client.request(method, path, json=body)
             if r.is_error:
@@ -39,11 +52,12 @@ def main():
         def collect():
             job = call("POST", "tasks", {"source_id": source["id"], "identifier": key})
             for _ in range(100):
-                with Session(get_engine()) as db:
-                    claim = service.claim(db)
-                    if claim:
-                        assert str(claim[0]) == job["id"]
-                        service.execute_claim(db, *claim)
+                if not remote:
+                    with Session(get_engine()) as db:
+                        claim = service.claim(db)
+                        if claim:
+                            assert str(claim[0]) == job["id"]
+                            service.execute_claim(db, *claim)
                 state = call("GET", "tasks/" + job["id"])
                 if state["status"] in ("failed", "succeeded"):
                     print(state["status"], state["created"], state["updated"], state["skipped"],

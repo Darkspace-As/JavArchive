@@ -1,5 +1,8 @@
 import Foundation
 import XCTest
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import PrivateJournalCore
 
 final class ServerTests: XCTestCase {
@@ -22,13 +25,27 @@ final class ServerTests: XCTestCase {
         } catch { XCTAssertEqual(error as? ServerError, .expired) }
     }
 
+    func testUnavailableTestGateway() async throws {
+        guard ["untrusted", "disconnected"].contains(ProcessInfo.processInfo.environment["JA_FAILURE"] ?? "") else {
+            throw XCTSkip("Requires an isolated network namespace")
+        }
+        let api = try ArchiveAPI(address: "https://archive.test:56456")
+        do {
+            _ = try await api.login(username: "synthetic", password: "invalid")
+            XCTFail("An unavailable gateway answered")
+        } catch {
+            XCTAssertTrue((error as? ServerError) == .network || (error as? ServerError) == .offline)
+        }
+    }
+
     // Opt in only on a disposable TLS instance with one imported TVmaze show.
     func testDisposableServer() async throws {
         let env = ProcessInfo.processInfo.environment
         guard env["JAVARCHIVE_IOS_TEST"] == "1", let password = env["ADMIN_PASSWORD"] else {
             throw XCTSkip("Requires disposable TLS server")
         }
-        let address = "https://127.0.0.1:56456"
+        let compose = env["JAVARCHIVE_COMPOSE_TLS"] == "1"
+        let address = compose ? "https://archive.test:56456" : "https://127.0.0.1:56456"
         let api = try ArchiveAPI(address: address)
         do {
             _ = try await api.login(username: "unauthorized", password: password)
@@ -43,16 +60,52 @@ final class ServerTests: XCTestCase {
             _ = try await other.personal(work.id)
             XCTFail("Shared session")
         } catch { XCTAssertEqual(error as? ServerError, .expired) }
+        _ = try await other.login(username: "admin", password: password)
+        let stale = try await other.personal(work.id)
+        let web = URLSession(configuration: .ephemeral)
+        defer { web.invalidateAndCancel() }
+        let root = address + "/api/v1/"
+        var request = URLRequest(url: try XCTUnwrap(URL(string: root + "auth/login")))
+        request.httpMethod = "POST"
+        request.setValue(address, forHTTPHeaderField: "Origin")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["username": "admin", "password": password])
+        let (_, login) = try await web.data(for: request)
+        let response = try XCTUnwrap(login as? HTTPURLResponse)
+        XCTAssertEqual(response.statusCode, 200)
+        let header = try XCTUnwrap(response.value(forHTTPHeaderField: "Set-Cookie"))
+        let cookie = try XCTUnwrap(HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": header],
+                                                      for: try XCTUnwrap(request.url)).first)
+        XCTAssertTrue(cookie.isSecure)
+        request.setValue(cookie.name + "=" + cookie.value, forHTTPHeaderField: "Cookie")
+        request.url = URL(string: root + "personal/works/" + work.id.uuidString)
+        request.httpMethod = "PUT"
+        request.httpBody = try JSONEncoder().encode(stale)
         var p = try await api.personal(work.id)
         let original = p
         p.note = UUID().uuidString
+        p.rating = original.rating == 7 ? 6 : 7
         var saved = try await api.personal(work.id, save: p)
         XCTAssertEqual(saved.note, p.note)
+        let refreshed = try await other.personal(work.id)
+        XCTAssertEqual(refreshed, saved)
+        let (_, conflict) = try await web.data(for: request)
+        XCTAssertEqual((conflict as? HTTPURLResponse)?.statusCode, 409)
+        request.url = URL(string: root + "auth/logout")
+        request.httpBody = nil
+        request.httpMethod = "POST"
+        let (_, logout) = try await web.data(for: request)
+        XCTAssertEqual((logout as? HTTPURLResponse)?.statusCode, 204)
+        do {
+            _ = try await other.personal(work.id, save: stale)
+            XCTFail("Second client overwrote a concurrent edit")
+        } catch { XCTAssertEqual(error as? ServerError, .conflict) }
         do {
             _ = try await api.personal(work.id, save: original)
             XCTFail("Stale revision accepted")
         } catch { XCTAssertEqual(error as? ServerError, .conflict) }
         saved.note = original.note
+        saved.rating = original.rating
         _ = try await api.personal(work.id, save: saved)
         let jobs = try await api.request([ImportJob].self, "tasks")
         XCTAssertFalse(jobs.isEmpty)
@@ -84,6 +137,9 @@ final class ServerTests: XCTestCase {
             let again = try await api.works(query: work.identifier, page: 0)
             XCTAssertEqual(again.map(\.id), [work.id])
         }
+        try await other.logout()
+        let stillActive = try await api.personal(work.id)
+        XCTAssertEqual(stillActive.note, original.note)
         try await api.logout()
         do {
             _ = try await api.personal(work.id)
