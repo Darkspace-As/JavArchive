@@ -40,5 +40,6 @@ xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/export" \
     -exportOptionsPlist "$out/ExportOptions.plist" ${args[@]+"${args[@]}"}
 ipa=("$out"/export/*.ipa)
 [[ ${#ipa[@]} == 1 && -s "${ipa[0]}" ]]
+python3 verify_ipa.py signed "${ipa[0]}"
 shasum -a 256 "${ipa[0]}" | tee "$out/sha256.txt"
 echo "Development IPA exported. No device modified."

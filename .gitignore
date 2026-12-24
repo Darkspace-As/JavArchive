@@ -21,6 +21,14 @@ backups/
 backup-status/
 *.backup.key
 
+# iOS signing files and export products must stay outside version control.
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.pfx
+*.p8
+*.ipa
+
 private-tls/
 *.pem
 *.key

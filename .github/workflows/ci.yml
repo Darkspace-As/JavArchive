@@ -3,6 +3,12 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      signed_ipa:
+        description: Export a private signed iPhone and iPad IPA on the reviewed feature branch
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -190,8 +196,53 @@ jobs:
         working-directory: apps/ios
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen
-      - run: bash apple-evidence.sh
+        with:
+          persist-credentials: false
+      - id: generator
+        run: command -v xcodegen || brew install xcodegen
+      - name: Build unsigned iPhone and iPad device IPA
+        if: (github.event_name == 'workflow_dispatch' && !inputs.signed_ipa) || (github.event_name == 'push' && github.ref == 'refs/heads/feat/codex-usable-app')
+        id: device
+        run: bash build-device-ipa.sh
+      - name: Save device artifact for local signing
+        if: steps.device.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: JavArchive-unsigned-${{ github.sha }}
+          path: |
+            apps/ios/device-build/${{ github.sha }}/unsigned/*.ipa
+            apps/ios/device-build/${{ github.sha }}/unsigned/sha256.txt
+            apps/ios/device-build/${{ github.sha }}/unsigned/environment.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - name: Prepare manual distribution build
+        id: prepare_signing
+        if: github.event_name == 'workflow_dispatch' && inputs.signed_ipa
+        run: |
+          test "$GITHUB_REF" = refs/heads/feat/codex-usable-app
+          test "$GITHUB_REPOSITORY" = Darkspace-As/JavArchive
+          xcodegen generate
+      - name: Sign and verify registered-device IPA
+        id: sign_ipa
+        if: github.event_name == 'workflow_dispatch' && inputs.signed_ipa && steps.prepare_signing.outcome == 'success'
+        env:
+          IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: python3 sign-device.py
+      - name: Save signed device package privately
+        if: steps.sign_ipa.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: JavArchive-signed-${{ github.sha }}
+          path: apps/ios/device-build/${{ github.sha }}/signed/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - name: Run simulator and core checks independently of device packaging
+        if: "!cancelled() && steps.generator.outcome == 'success'"
+        run: bash apple-evidence.sh
       - name: Save simulator build and test evidence
         if: always()
         uses: actions/upload-artifact@v4

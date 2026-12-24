@@ -4,7 +4,7 @@
 
 ## 安装和构建
 
-[设备归档、安装、升级与截图证据](../../docs/development/device-beta.md)
+[Windows 签名 IPA 与云端 Mac](../../docs/development/signed-ipa.md) · [设备归档、安装、升级与截图证据](../../docs/development/device-beta.md)
 
 在 Mac 上选好 Xcode 26、iOS SDK 及一个可用模拟器。进入此分支的 apps/ios 目录。
 

@@ -2,12 +2,12 @@
 
 分支 [feat/codex-usable-app](https://github.com/Darkspace-As/JavArchive/tree/feat/codex-usable-app) · [PR #2 与精确提交](https://github.com/Darkspace-As/JavArchive/pull/2/commits) · 原生 0.3 开发候选。以本文件所在提交为准，PR 说明记录对应完整 SHA。尚无 IPA 或稳定版。
 
-[没有 Mac 时先试用 Web](../deployment/phone-preview.md) · [设备安装与签名](device-beta.md) · [私网连接](../deployment/private-access.md) · [私有 Web 构建附件](https://github.com/Darkspace-As/JavArchive/releases/tag/untagged-2c0d29cfced3e904d525)
+[Windows 与签名 IPA](signed-ipa.md) · [没有 Mac 时先试用 Web](../deployment/phone-preview.md) · [设备安装与签名](device-beta.md) · [私网连接](../deployment/private-access.md) · [私有 Web 构建附件](https://github.com/Darkspace-As/JavArchive/releases/tag/untagged-2c0d29cfced3e904d525)
 
 | 检查 | 当前结果 | 实际范围 |
 | --- | --- | --- |
-| Apple SDK / 模拟器 | 阻塞 | Windows 无 Xcode。[Actions 未启动](https://github.com/Darkspace-As/JavArchive/actions/runs/51582157418/job/159426625840)。无 SDK 版本、xcresult 或截图 |
-| 真机归档、安装、覆盖升级 | 待配置 | 保留应用 ID，提供开发签名脚本。无签名团队与配对设备。Connect 未取回 |
+| Apple SDK / 模拟器 | 阻塞 | Windows 无 Xcode。[Actions 未启动](https://github.com/Darkspace-As/JavArchive/actions/runs/51591539011/job/159457856097)。无 SDK 版本、xcresult 或截图 |
+| 真机归档、安装、覆盖升级 | 待配置 | 保留应用 ID，[Windows 签名前检查与云端导出](../devlog/ipa.md)已实现。用户持有证书及描述文件，未取得可用的签名配置和 Mac 作业。Connect 未取回 |
 | Docker 全栈 | 通过 | [隔离环境](docker-assurance.md) 8 个服务角色，迁移退出 0，其余运行。仅回环发布私有 HTTPS |
 | PostgreSQL | 通过 | 旧库升级、重复迁移、服务重启、独立恢复，比较整行数据。[输出](../devlog/evidence/docker-round2.txt) |
 | Swift HTTPS | 核心通过 | 检查连接与心跳、两会话刷新、第三会话按 Web 协议提交冲突、拒绝账号、证书错误、断网和退出。过期另用 API 验证。[结果](../devlog/evidence/swift-gateway.txt) |
@@ -17,7 +17,7 @@
 | TVmaze | 通过 | 实际 HTTPS 预览 10 条，选 768。独立 Worker 新增、补全、跳过各 1，保留个人数据 |
 | JavDB | 未接通 | [作品资料和账号认证分开验收](../plugins/javdb-acceptance.md)。官网和书签仅作人工引用 |
 | 离线能力 | 局部 | 同一会话当前页网络失败可继续看上次结果。无跨启动服务端缓存、离线提交队列或双向同步。[隔离设计](../adr/0004-online-and-device.md) |
-| 自动回归 | 分环境通过 | Python 后端 72、运维 52。Swift 16 个用例中 14 项一起通过，2 个环境用例单跑通过。SwiftUI 语法通过，未做 Apple 类型检查 |
+| 自动回归 | 分环境通过 | Python 后端 72、运维 57。Swift 16 个用例中 14 项一起通过，2 个环境用例单跑通过。SwiftUI 语法通过，未做 Apple 类型检查 |
 | 前端构建 | 通过 | 从实际 Web 容器提取 9 个静态文件，逐个比对 HTTPS 响应。未重跑上一轮三浏览器 UI |
 | 安全和发行 | 阻塞 | Pillow 13.0.0 仍有 [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)，尚无公告修复版本。保留审计、性能及正式发行门槛 |
 

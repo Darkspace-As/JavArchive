@@ -1,0 +1,55 @@
+# Optional, manual builds only. No automatic publishing or repository credentials.
+workflows:
+  ios-device-unsigned:
+    name: JavArchive unsigned device IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+    scripts:
+      - name: Compile the iPhoneOS application and verify the IPA
+        script: |
+          set -eu
+          command -v xcodegen || brew install xcodegen
+          bash apps/ios/build-device-ipa.sh
+    artifacts:
+      - apps/ios/device-build/*/unsigned/*.ipa
+      - apps/ios/device-build/*/unsigned/sha256.txt
+      - apps/ios/device-build/*/unsigned/environment.txt
+
+  ios-device-ad-hoc:
+    name: JavArchive signed Ad Hoc IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: ad_hoc
+        bundle_identifier: com.darkspace.javarchive.privatejournal
+    scripts:
+      - name: Generate project and use the registered distribution identity
+        script: |
+          set -eu
+          command -v xcodegen || brew install xcodegen
+          cd apps/ios
+          xcodegen generate
+          xcode-project use-profiles
+      - name: Archive and verify registered-device package
+        script: |
+          set -eu
+          mkdir -p verified
+          {
+            git rev-parse HEAD
+            xcodebuild -version
+            xcrun --sdk iphoneos --show-sdk-version
+          } > verified/environment.txt
+          xcode-project build-ipa --project apps/ios/JavArchiveJournal.xcodeproj --scheme JavArchiveJournal
+          set -- build/ios/ipa/*.ipa
+          test "$#" -eq 1 && test -f "$1" || exit 1
+          python3 apps/ios/verify_ipa.py signed "$1"
+          cp "$1" "verified/JavArchive-$(git rev-parse HEAD)-adhoc.ipa"
+          (cd verified && shasum -a 256 *.ipa > sha256.txt)
+    artifacts:
+      - verified/*.ipa
+      - verified/sha256.txt
+      - verified/environment.txt

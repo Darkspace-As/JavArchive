@@ -1,6 +1,6 @@
 # iPhone 与 iPad 开发测试版
 
-[本轮验收](current-acceptance.md) · [PR #2](https://github.com/Darkspace-As/JavArchive/pull/2) · [Apple 作业](https://github.com/Darkspace-As/JavArchive/actions/workflows/ci.yml?query=branch%3Afeat%2Fcodex-usable-app)
+[Windows 与签名 IPA](signed-ipa.md) · [本轮验收](current-acceptance.md) · [PR #2](https://github.com/Darkspace-As/JavArchive/pull/2) · [Apple 作业](https://github.com/Darkspace-As/JavArchive/actions/workflows/ci.yml?query=branch%3Afeat%2Fcodex-usable-app)
 
 当前无实测 IPA。模拟器产物不能装到手机。以下步骤在有 Apple SDK 的 Mac 上执行。使用同一签名团队、原 Bundle ID `com.darkspace.javarchive.privatejournal` 和原应用目录，保留数据连续性。若旧 Connect 的标识或团队不明，先保留旧安装和导出，单独核对，切勿覆盖。
 
