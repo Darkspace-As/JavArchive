@@ -36,6 +36,33 @@ final class ProtectedArchiveTests: XCTestCase {
         XCTAssertEqual(try migrated.work(id: row.id), row)
     }
 
+    func testSavedIndexEntryMatchesReloadWithoutDroppingCover() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("library")
+        let store = try JournalStore(url: url)
+        var item = LibraryItem(code: "TEST-1", title: "Fixture")
+        XCTAssertEqual(item.indexEntry, item)
+        item.cover = Data([0, 1, 2])
+        try store.save(item)
+        let row = item.indexEntry
+        XCTAssertNil(row.cover)
+        XCTAssertEqual(row.deferredCover, true)
+        XCTAssertEqual(row.indexEntry, row)
+        XCTAssertEqual(try store.library(includeCovers: false), [row])
+        XCTAssertThrowsError(try store.save(row))
+        let reopened = try JournalStore(url: url, existingOnly: true)
+        var full = try XCTUnwrap(reopened.work(id: row.id))
+        XCTAssertEqual(full.cover, Data([0, 1, 2]))
+        full.favorite.toggle()
+        try reopened.save(full)
+        XCTAssertEqual(try store.work(id: row.id), full)
+        full.cover = nil
+        try reopened.save(full)
+        XCTAssertEqual(try store.library(includeCovers: false), [full])
+    }
+
     func testEncryptedRoundTripAndLateFailure() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)

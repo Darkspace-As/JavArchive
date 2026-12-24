@@ -27,6 +27,16 @@ public struct LibraryItem: Identifiable, Equatable, Codable, Sendable {
     public internal(set) var deferredCover: Bool?
     public var javDBReference: String?
 
+    /// Match a library(includeCovers: false) row without reloading the entire library.
+    /// A row with a deferred cover cannot be saved until the full work is read.
+    public var indexEntry: Self {
+        guard cover != nil else { return self }
+        var row = self
+        row.cover = nil
+        row.deferredCover = true
+        return row
+    }
+
     /// Only a manually entered canonical work page. Never persist query strings or user info.
     public var javDBURL: URL? {
         guard let value = javDBReference, value.hasPrefix("https://javdb.com/v/") else { return nil }

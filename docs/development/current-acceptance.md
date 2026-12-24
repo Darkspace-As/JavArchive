@@ -6,7 +6,7 @@
 
 | 检查 | 当前结果 | 实际范围 |
 | --- | --- | --- |
-| Apple SDK / 模拟器 | 复验中 | [云端 Mac 已启动](https://github.com/Darkspace-As/JavArchive/actions/runs/51595979938/job/159472672356)，Xcode 26.6、iPhoneOS 26.5。已修复首轮编译报告的名称冲突。见 [PR #2](https://github.com/Darkspace-As/JavArchive/pull/2) 对应提交结果 |
+| Apple SDK / 模拟器 | 复验中 | [云端 Mac 已启动](https://github.com/Darkspace-As/JavArchive/actions/runs/51595979938/job/159472672356)，Xcode 26.6、iPhoneOS 26.5。已修复名称冲突及封面属性写权限错误。见 [PR #2](https://github.com/Darkspace-As/JavArchive/pull/2) 对应提交结果 |
 | 真机归档、安装、覆盖升级 | 待配置 | 保留应用 ID，[Windows 签名前检查与云端导出](../devlog/ipa.md)已实现。仍需签名证书私钥、描述文件及匹配设备。Connect 未取回 |
 | Docker 全栈 | 通过 | [隔离环境](docker-assurance.md) 8 个服务角色，迁移退出 0，其余运行。仅回环发布私有 HTTPS |
 | PostgreSQL | 通过 | 旧库升级、重复迁移、服务重启、独立恢复，比较整行数据。[输出](../devlog/evidence/docker-round2.txt) |

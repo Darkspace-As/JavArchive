@@ -58,10 +58,8 @@ final class JournalModel: ObservableObject {
     func save(_ item: PrivateJournalCore.LibraryItem) throws {
         guard let store else { throw JournalError.database }
         try store.save(item)
-        var index = item
-        if index.cover != nil { index.deferredCover = true; index.cover = nil }
         items.removeAll { $0.id == item.id }
-        items.insert(index, at: 0)
+        items.insert(item.indexEntry, at: 0)
     }
 
     private var store: JournalStore?
