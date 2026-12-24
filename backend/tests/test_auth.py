@@ -91,3 +91,21 @@ def test_oversized_password_does_not_echo_private_input(client):
     assert response.status_code == 422
     assert "synthetic-secret-" not in response.text
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_logout_revokes_cookie_and_login_rotates_session(client):
+    credentials = {"username": "admin", "password": "test-password-long-enough"}
+    assert client.post("/api/v1/auth/login", json=credentials).status_code == 200
+    first = client.cookies.get(auth.COOKIE)
+    assert first
+    assert client.post("/api/v1/auth/login", json=credentials).status_code == 200
+    second = client.cookies.get(auth.COOKIE)
+    assert second and second != first
+    client.cookies.clear()
+    old = client.get("/api/v1/auth/me", headers={"Cookie": f"{auth.COOKIE}={first}"})
+    assert old.status_code == 401
+    assert old.headers["cache-control"] == "no-store"
+    active = {"Cookie": f"{auth.COOKIE}={second}"}
+    assert client.get("/api/v1/auth/me", headers=active).status_code == 200
+    assert client.post("/api/v1/auth/logout", headers=active).status_code == 204
+    assert client.get("/api/v1/auth/me", headers=active).status_code == 401

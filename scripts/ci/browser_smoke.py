@@ -48,6 +48,32 @@ def check_engine(engine, name):
         for width in (320, 390, 768, 1024, 1440):
             page.set_viewport_size({"width": width, "height": 900})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), width
+        # Explicit privacy lock revokes the session and hides authenticated content.
+        page.locator(".desktop-sidebar").get_by_role("button", name="Settings", exact=True).click()
+        expect(page.get_by_label("Lock workspace in background")).not_to_be_checked()
+        page.get_by_role("button", name="Lock workspace", exact=True).click()
+        expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
+        expect(page.locator(".shell")).to_have_count(0)
+        assert page.request.get(BASE + "/api/v1/auth/me").status == 401
+        page.reload()
+        expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
+        page.get_by_label("Password", exact=True).fill(os.environ["ADMIN_PASSWORD"])
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        expect(page.get_by_role("button", name="Open library")).to_be_visible()
+        assert page.evaluate("sessionStorage.getItem('javarchive-reauth-required-v1')") is None
+        # Simulate loss of the logout response: the current tab remains locked.
+        page.locator(".desktop-sidebar").get_by_role("button", name="Settings", exact=True).click()
+        page.route("**/api/v1/auth/logout", lambda route: route.abort())
+        page.get_by_role("button", name="Lock workspace", exact=True).click()
+        expect(page.get_by_role("alert")).to_contain_text("server session revocation was not confirmed")
+        expect(page.locator(".shell")).to_have_count(0)
+        assert page.request.get(BASE + "/api/v1/auth/me").ok
+        page.unroute("**/api/v1/auth/logout")
+        page.reload()
+        expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
+        page.get_by_label("Password", exact=True).fill(os.environ["ADMIN_PASSWORD"])
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        expect(page.get_by_role("button", name="Open library")).to_be_visible()
         page.set_viewport_size({"width": 390, "height": 844})
         page.locator(".mobile-header").get_by_role("button", name="More").click()
         expect(page.get_by_role("dialog")).to_be_visible()

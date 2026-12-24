@@ -30,3 +30,8 @@ RC.3 新增通用授权 JSON 增量适配器，但尚未登记任何真实在线
 
 ## RC.9 验收与部署
 稳定版发布之前仍是候选版本。安装见 ../deployment/local.md，私网 HTTPS 见 ../deployment/private-access.md，镜像见 ../deployment/images.md，备份及恢复见 ../deployment/backup.md，插件见 ../plugins/operations.md。实际设备/服务器验收见 ../development/manual-acceptance.md。浏览器自动化不能替代 iPhone/iPad 实机；不要向测试库导入个人资料。
+
+
+## 工作区锁定（整合分支候选）
+
+进入系统设置 → 隐私保护 → 锁定工作区。工作区立即退出当前页面并尝试撤销服务器会话，继续使用须重新登录。可选择切到后台时自动锁定（默认关闭）；未保存的修改会丢失。如果网络中断，页面仍要求重新登录，但应检查服务器会话状态。此功能不替代设备锁屏，也不会清理已下载文件或此前主动保存的筛选。
