@@ -160,7 +160,7 @@ jobs:
           set +e
           /tmp/javarchive-auditor/bin/pip-audit -r audit/python-runtime.txt --no-deps --disable-pip --format json -o audit/python-audit.json > audit/python-audit.log 2>&1
           py_status=$?
-          (cd frontend && npm install --ignore-scripts --no-audit --no-fund && npm audit --json > ../audit/npm-audit.json)
+          (cd frontend && npm ci --ignore-scripts --no-audit --no-fund && npm audit --json > ../audit/npm-audit.json)
           npm_status=$?
           set -e
           printf 'python_exit=%s\nnpm_exit=%s\n' "$py_status" "$npm_status" | tee audit/status.txt
@@ -183,8 +183,18 @@ jobs:
           grep -qx 'python_exit=0' audit/status.txt
           grep -qx 'npm_exit=0' audit/status.txt
 
+  apple:
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: apps/ios
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: bash verify-apple.sh
+
   candidate-artifact:
-    needs: [backend, frontend, integration, private-https, browser, dependency-audit]
+    needs: [backend, frontend, integration, private-https, browser, dependency-audit, apple]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

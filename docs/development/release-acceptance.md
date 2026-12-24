@@ -1,5 +1,11 @@
 # v1.0.0 正式发布验收
 
+## 统一应用分支（优先于下方历史记录）
+
+[本轮验证](../devlog/usable-app.md) 已覆盖独立 PostgreSQL 迁移恢复、Web 构建和本地认证。Actions 受账户计费限制，Apple 构建待跑，禁止稳定发布。
+
+## RC.9 历史基线
+
 当前候选 v1.0.0-rc.9。正式稳定版暂不放行。RC.8 实际 CI [46225421957](https://github.com/Darkspace-As/JavArchive/actions/runs/46225421957) 五项作业 success。RC.9 run 46227059606 已结束：后端、前端、集成、HTTPS 成功，浏览器环境安装失败，审计作业虽绿色但两项扫描均非零，打包跳过。收尾修订尚待新 CI。
 
 ## 当前证据与阻塞项

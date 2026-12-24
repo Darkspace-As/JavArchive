@@ -5,6 +5,11 @@ options:
 packages:
   PrivateJournalCore:
     path: .
+schemes:
+  JavArchiveJournal:
+    build:
+      targets:
+        JavArchiveJournal: all
 targets:
   JavArchiveJournal:
     type: application

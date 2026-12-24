@@ -37,13 +37,19 @@ def main():
         "'Synthetic legacy record','preserve this fixture');"
         f"INSERT INTO work_identifiers(work_id,namespace,value) VALUES ('{id_}',"
         "'fixture','legacy-001');")
+    migrate("0013_plugin_approvals")
+    revision = str(uuid4())
+    sql("INSERT INTO personal_records(work_id,favorite,rating,note,personal_tags,revision) "
+        f"VALUES ('{id_}',TRUE,8,'keep this note','[]','{revision}')")
     migrate("head")
     assert sql("SELECT version_num FROM alembic_version") == "0014_personal_viewings"
     assert sql(f"SELECT title || '|' || description FROM works WHERE id='{id_}'") == (
         "Synthetic legacy record|preserve this fixture")
     assert sql(f"SELECT namespace || ':' || value FROM work_identifiers WHERE work_id='{id_}'") == (
         "fixture:legacy-001")
-    assert sql("SELECT count(*) FROM personal_records") == "0"
+    assert sql("SELECT count(*) FROM personal_records") == "1"
+    assert sql(f"SELECT count(*) FROM personal_records WHERE work_id='{id_}' "
+               f"AND favorite AND rating=8 AND note='keep this note' AND revision='{revision}'") == "1"
     assert sql("SELECT count(*) FROM personal_viewings") == "0"
     assert sql("SELECT count(*) FROM security_events") == "0"
     migrate("head")
