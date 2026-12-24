@@ -98,7 +98,7 @@ struct SettingsView: View {
                 Label("切到后台时遮挡内容", systemImage: "lock.shield")
             }
             Section("关于") {
-                LabeledContent("JavArchive", value: "0.2 · 开发候选")
+                LabeledContent("JavArchive", value: "0.3 · 开发候选")
                 Link("TVmaze 资料许可 · CC BY-SA", destination: URL(string: "https://www.tvmaze.com/api")!)
             }
         }.navigationTitle("设置")

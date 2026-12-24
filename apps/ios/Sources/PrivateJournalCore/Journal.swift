@@ -40,10 +40,10 @@ public final class JournalStore {
     private let db: OpaquePointer
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-    public init(url: URL) throws {
+    public init(url: URL, existingOnly: Bool = false) throws {
         guard url.isFileURL else { throw JournalError.database }
         var handle: OpaquePointer?
-        let status = sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil)
+        let status = sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READWRITE | (existingOnly ? 0 : SQLITE_OPEN_CREATE) | SQLITE_OPEN_FULLMUTEX, nil)
         guard status == SQLITE_OK, let handle else {
             if let handle { sqlite3_close(handle) }
             throw JournalError.database
@@ -51,7 +51,7 @@ public final class JournalStore {
         db = handle
         // Once db is initialized, Swift invokes deinit if a later step throws.
         guard sqlite3_busy_timeout(db, 3000) == SQLITE_OK else { throw JournalError.database }
-        try initialize()
+        try initialize(existingOnly: existingOnly)
     }
 
     deinit { sqlite3_close(db) }
@@ -70,13 +70,14 @@ public final class JournalStore {
         return try action(pointer)
     }
 
-    private func initialize() throws {
+    private func initialize(existingOnly: Bool) throws {
         try exec("BEGIN IMMEDIATE")
         do {
             let version = try statement("PRAGMA user_version") { stmt -> Int32 in
                 guard sqlite3_step(stmt) == SQLITE_ROW else { throw JournalError.database }
                 return sqlite3_column_int(stmt, 0)
             }
+            if existingOnly && version != 3 { throw JournalError.unsupportedSchema }
             switch version {
             case 0:
                 try statement("SELECT 1 FROM sqlite_master WHERE type='table' LIMIT 1") {
@@ -90,7 +91,16 @@ public final class JournalStore {
                 try exec("PRAGMA user_version=2")
                 fallthrough
             case 2:
-                try statement("SELECT id,identity,payload FROM library LIMIT 0") {
+                try exec("ALTER TABLE library ADD COLUMN cover TEXT")
+                try exec("""
+                    UPDATE library SET cover=json_extract(payload,'$.cover'),
+                        payload=json_remove(payload,'$.cover') WHERE json_type(payload,'$.cover') IS NOT NULL
+                    """)
+                try scanWorks { _ in } // validate every migrated row before committing
+                try exec("PRAGMA user_version=3")
+                fallthrough
+            case 3:
+                try statement("SELECT id,identity,payload,cover FROM library LIMIT 0") {
                     guard sqlite3_step($0) == SQLITE_DONE else { throw JournalError.database }
                 }
                 try statement("SELECT id,title,day,rating,note FROM journal LIMIT 0") { stmt in
@@ -131,9 +141,15 @@ public final class JournalStore {
 
     public func entries(limit: Int = 50, offset: Int = 0) throws -> [JournalEntry] {
         guard (1...100).contains(limit), (0...Int(Int32.max)).contains(offset) else { throw JournalError.invalidEntry }
-        return try statement("SELECT id,title,day,rating,note FROM journal ORDER BY day DESC,id LIMIT ? OFFSET ?") { stmt in
+        return try readEntries(limit: limit, offset: offset, id: nil)
+    }
+
+    func readEntries(limit: Int = 1, offset: Int = 0, id: UUID?) throws -> [JournalEntry] {
+        let clause = id == nil ? "ORDER BY day DESC,id" : "WHERE id=?3"
+        return try statement("SELECT id,title,day,rating,note FROM journal " + clause + " LIMIT ?1 OFFSET ?2") { stmt in
             guard sqlite3_bind_int(stmt, 1, Int32(limit)) == SQLITE_OK,
                   sqlite3_bind_int(stmt, 2, Int32(offset)) == SQLITE_OK else { throw JournalError.database }
+            if let id { try bind(id.uuidString, to: stmt, at: 3) }
             var result: [JournalEntry] = []
             func text(_ column: Int32) throws -> String {
                 guard let value = sqlite3_column_text(stmt, column) else { throw JournalError.corruptEntry }

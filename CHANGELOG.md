@@ -2,6 +2,9 @@
 
 ## Unreleased — unified archive integration
 
+- 原生 0.3 增加设备归档脚本、证据收集、SQLite v3 封面按需加载、分帧加密备份和旧 JSON 导入。保留 Bundle ID。
+- Docker 私有 HTTPS 环境增加真实 Worker、客户端冲突、过期、重启与恢复验证。
+
 - 本机新增 JavDB 作品书签、编号宽松检索和恢复校验，未集成 JavDB 账号或自动访问。
 - 原生本机作品、观看、清单、封面、日记与 JSON 恢复。新增隔离 HTTPS 服务器会话、检索、预览、任务和私人记录界面。
 - TVmaze 按标题预览、选 ID 导入并更新。作品接口增加个人筛选。详见 docs/devlog/usable-app.md。

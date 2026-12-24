@@ -24,6 +24,7 @@ public struct LibraryItem: Identifiable, Equatable, Codable, Sendable {
     public var lists: [String] = []
     public var watched: [String] = []
     public var cover: Data?
+    public internal(set) var deferredCover: Bool?
     public var javDBReference: String?
 
     /// Only a manually entered canonical work page. Never persist query strings or user info.
@@ -47,7 +48,7 @@ public struct LibraryItem: Identifiable, Equatable, Codable, Sendable {
     }
 
     func validate() throws {
-        guard javDBReference == nil || javDBURL != nil,
+        guard deferredCover == nil, javDBReference == nil || javDBURL != nil,
               (cover?.count ?? 0) <= 300_000, !identity.isEmpty, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               [title, people, studio, code].allSatisfy({ $0.utf8.count <= 2000 && !$0.contains("\0") }),
               note.utf8.count <= 40000, !note.contains("\0"),
@@ -75,7 +76,7 @@ public struct LibraryItem: Identifiable, Equatable, Codable, Sendable {
     }
 }
 
-public struct RestoreSummary: Equatable {
+public struct RestoreSummary: Equatable, Sendable {
     public let entries: Int
     public let works: Int
     public let unchanged: Int
@@ -88,7 +89,7 @@ private struct Archive: Codable {
 }
 
 extension JournalStore {
-    private func transaction<T>(_ action: () throws -> T) throws -> T {
+    func transaction<T>(_ action: () throws -> T) throws -> T {
         try exec("BEGIN IMMEDIATE")
         do {
             let value = try action()
@@ -100,21 +101,42 @@ extension JournalStore {
         }
     }
 
-    public func library(matching query: String = "") throws -> [LibraryItem] {
-        try statement("SELECT id,identity,payload FROM library") { stmt in
-            var items: [LibraryItem] = []
+    public func library(matching query: String = "", includeCovers: Bool = true) throws -> [LibraryItem] {
+        var rows: [LibraryItem] = []
+        try scanWorks(includeCovers: includeCovers) { if $0.matches(query) { rows.append($0) } }
+        return rows.sorted { $0.modified > $1.modified }
+    }
+
+    public func work(id: UUID) throws -> LibraryItem? {
+        var row: LibraryItem?
+        try scanWorks(id: id) { row = $0 }
+        return row
+    }
+
+    func scanWorks(id: UUID? = nil, includeCovers: Bool = true, _ body: (LibraryItem) throws -> Void) throws {
+        let image = includeCovers ? "cover" : "cover IS NOT NULL"
+        let filter = id == nil ? "" : " WHERE id=?"
+        try statement("SELECT id,identity,payload," + image + " FROM library" + filter) { stmt in
+            if let id { try bind(id.uuidString, to: stmt, at: 1) }
             while true {
                 switch sqlite3_step(stmt) {
                 case SQLITE_ROW:
                     guard let raw = sqlite3_column_text(stmt, 2),
                           let id = sqlite3_column_text(stmt, 0), let key = sqlite3_column_text(stmt, 1),
-                          let item = try? JSONDecoder().decode(LibraryItem.self, from:
+                          var item = try? JSONDecoder().decode(LibraryItem.self, from:
                             Data(bytes: raw, count: Int(sqlite3_column_bytes(stmt, 2)))),
-                          item.id.uuidString == String(cString: id), item.identity == String(cString: key)
+                          item.id.uuidString == String(cString: id), item.identity == String(cString: key),
+                          item.cover == nil
                     else { throw JournalError.corruptEntry }
+                    if includeCovers, sqlite3_column_type(stmt, 3) != SQLITE_NULL {
+                        guard let text = sqlite3_column_text(stmt, 3),
+                              let cover = Data(base64Encoded: String(cString: text)) else { throw JournalError.corruptEntry }
+                        item.cover = cover
+                    }
                     try item.validate()
-                    if item.matches(query) { items.append(item) }
-                case SQLITE_DONE: return items.sorted { $0.modified > $1.modified }
+                    if !includeCovers && sqlite3_column_int(stmt, 3) != 0 { item.deferredCover = true }
+                    try body(item)
+                case SQLITE_DONE: return
                 default: throw JournalError.database
                 }
             }
@@ -122,15 +144,18 @@ extension JournalStore {
     }
 
     public func save(_ item: LibraryItem) throws {
-        try item.validate()
-        let json = String(decoding: try JSONEncoder().encode(item), as: UTF8.self)
+        try item.validate() // never write back a partial index row
+        var metadata = item
+        metadata.cover = nil
+        let json = String(decoding: try JSONEncoder().encode(metadata), as: UTF8.self)
         try statement("""
-            INSERT INTO library(id,identity,payload) VALUES(?,?,?)
-            ON CONFLICT(id) DO UPDATE SET identity=excluded.identity,payload=excluded.payload
+            INSERT INTO library(id,identity,payload,cover) VALUES(?,?,?,?)
+            ON CONFLICT(id) DO UPDATE SET identity=excluded.identity,payload=excluded.payload,cover=excluded.cover
             """) { stmt in
             try bind(item.id.uuidString, to: stmt, at: 1)
             try bind(item.identity, to: stmt, at: 2)
             try bind(json, to: stmt, at: 3)
+            if let cover = item.cover { try bind(cover.base64EncodedString(), to: stmt, at: 4) }
             switch sqlite3_step(stmt) {
             case SQLITE_CONSTRAINT: throw JournalError.conflict
             case SQLITE_DONE: return

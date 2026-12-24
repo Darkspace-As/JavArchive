@@ -14,4 +14,10 @@ mkdir -p "$EVIDENCE"
     xcodegen --version
 } | tee "$EVIDENCE/environment.txt"
 bash verify-apple.sh 2>&1 | tee "$EVIDENCE/build.log"
+# Host baseline only. Simulator/device footprint requires Instruments separately.
+for shape in '100 0' '1000 16000' '100 200000' '200 200000'; do
+    set -- $shape
+    JA_CAPACITY_COUNT=$1 JA_COVER_BYTES=$2 swift test -c release --filter CapacityTests 2>&1 |
+        tee -a "$EVIDENCE/mac-capacity.log"
+done
 bash test-simulators.sh 2>&1 | tee "$EVIDENCE/tests.log"

@@ -47,22 +47,21 @@ final class JournalModel: ObservableObject {
     @Published private(set) var failure = false
     @Published private(set) var items: [LibraryItem] = []
 
-    func exportBackup() throws -> Data {
-        guard let store else { throw JournalError.database }
-        return try store.exportBackup()
-    }
+    private(set) var databaseURL: URL?
 
-    func restore(_ data: Data, preview: Bool) throws -> RestoreSummary {
-        guard let store else { throw JournalError.database }
-        let result = try store.restore(data, preview: preview)
-        if !preview { reload(page: 0) }
-        return result
+    func complete(_ row: LibraryItem) throws -> LibraryItem {
+        if row.deferredCover != true { return row }
+        guard let full = try store?.work(id: row.id) else { throw JournalError.database }
+        return full
     }
 
     func save(_ item: LibraryItem) throws {
         guard let store else { throw JournalError.database }
         try store.save(item)
-        items = try store.library()
+        var index = item
+        if index.cover != nil { index.deferredCover = true; index.cover = nil }
+        items.removeAll { $0.id == item.id }
+        items.insert(index, at: 0)
     }
 
     private var store: JournalStore?
@@ -85,6 +84,7 @@ final class JournalModel: ObservableObject {
             try manager.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
                                       ofItemAtPath: url.path)
             store = candidate
+            databaseURL = url
             ready = true
             reload(page: 0)
         } catch {
@@ -96,7 +96,7 @@ final class JournalModel: ObservableObject {
     func reload(page requested: Int) {
         guard let store, requested >= 0 else { return }
         do {
-            items = try store.library()
+            items = try store.library(includeCovers: false)
             let rows = try store.entries(limit: size + 1, offset: requested * size)
             entries = Array(rows.prefix(size))
             hasNext = rows.count > size

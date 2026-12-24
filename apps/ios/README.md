@@ -17,7 +17,7 @@ open JavArchiveJournal.xcodeproj
 
 第一个脚本执行核心单元测试、生成工程、无签名构建模拟器目标。第二个脚本临时创建 iPhone 和 iPad 模拟器，运行新增、编辑、重启和搜索测试，只删除本次创建的测试设备。在 Xcode 选 JavArchiveJournal、选择 iPhone 或 iPad 模拟器并运行。真机需选择自己的开发团队、可用 Bundle ID 与签名配置，设备需信任开发者并开启开发者模式。改变 ID 会建立新的数据容器，先导出备份。未生成 IPA、未发布 TestFlight。Apple 作业仍需实际运行。
 
-Linux 可以在安装 libsqlite3-dev 和 Swift 5.9+ 后执行 swift test --jobs 2 和 swiftc -parse App/*.swift。只覆盖核心及语法。默认跳过需要真实 HTTPS 的测试。
+Linux 可以在安装 libsqlite3-dev 和 Swift 5.10+ 后执行 swift test --jobs 2 和 swiftc -parse App/*.swift。只覆盖核心及语法。首次构建需要解析 Swift Crypto 依赖。默认跳过显式启用的容量、故障网络与真实 HTTPS 测试。
 
 ## 两种使用方式
 
@@ -29,11 +29,11 @@ Linux 可以在安装 libsqlite3-dev 和 Swift 5.9+ 后执行 swift test --jobs 
 
 ## 备份与恢复
 
-本机使用 Application Support/PrivateJournal/journal.sqlite。首次打开在事务内从 v1 升至 v2，增加 library 表，不改写原日记。未知版本、缺表或损坏时停止，不自动清空。升级前在设备测试环境保存整个旧应用数据容器，回退只在副本上验证，避免用旧版打开 v2。
+本机使用 Application Support/PrivateJournal/journal.sqlite。0.3 在事务中升级至 v3，保留日记并将缩略图移到独立列。设备升级前用旧版导出并保存应用容器副本。未知或损坏的库停止加载，不重建。不要用旧版本打开 v3。
 
-设置 → 存储与备份 → 导出完整备份。**文件是明文 JSON**，含本机缩略图、作品、私人记录和全部日记，限 32 MB。使用受保护的位置，勿提交仓库。请定期在另一个模拟器或独立安装从「选择备份并预览」核对数量后确认，重启后抽查作品和日记。仅导入可信文件；同一 ID 内容相同跳过，不同内容或编号冲突会整批回滚，不自动覆盖。无法打开损坏库时保留原文件，在新容器恢复已有导出。此操作不包含服务器，后者用[独立备份和恢复](../../docs/deployment/backup.md)。
+设置 → 存储与备份 → 输入并确认至少 12 字符口令 → 导出加密文件，保存 .jab 并在独立位置保管口令。忘记口令无法恢复。在另一空白安装输入口令，选择备份并预览。核对后确认，重新启动并抽查。旧 JSON 打开专用开关导入。相同内容跳过，不同内容或编号冲突整批回滚。系统备份不包含本机目录，卸载前务必独立导出。服务器用[独立备份和恢复](../../docs/deployment/backup.md)。
 
-本机目录尝试使用 completeUntilFirstUserAuthentication 并排除系统备份。卸载前务必独立导出。设置可隐藏封面，进入后台使用隐私遮罩，无法保证阻止截屏。无应用级加密或生物识别锁。本机资料库目前整库读取，超大库性能和导出上限仍需改进。
+加密文件上限 256 MiB，旧 JSON 为 32 MiB。详见[实测容量和恢复限制](../../docs/development/local-capacity.md)。数据库文件使用系统保护，未增加数据库级加密或生物识别锁。设置可隐藏封面，后台遮罩无法保证阻止截屏。
 
 ## 验证清单
 

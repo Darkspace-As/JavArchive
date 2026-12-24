@@ -7,3 +7,4 @@
 
 - [Docker 与在线共享](docker-assurance.md) 已在隔离环境通过，手机私网尚未建立。双设备和用户服务器待验收。[隔离规则](../adr/0004-online-and-device.md)
 - 后端 72、运维 43 通过。Pillow 13.0.0 的 CVE-2026-137940 未修复，审计保留阻断。
+- [本机 v3 迁移、4 组容量与加密恢复](local-capacity.md) Linux 核心通过。iOS 文件选择、取消和独立设备恢复待验。

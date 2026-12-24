@@ -1,6 +1,6 @@
 # 开发路线图
 
-当前执行统一应用阶段，见 [可用性开发日志](devlog/usable-app.md)。
+当前执行第二轮产品化，见 [当前验收](development/current-acceptance.md) 和 [开发记录](devlog/round-two.md)。
 
 | 版本 | 交付与验收 |
 |---|---|

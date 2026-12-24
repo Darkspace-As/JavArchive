@@ -98,6 +98,26 @@ struct Poster: View {
     }
 }
 
+/// A visible cell owns its thumbnail. The shared index never retains the cover bytes.
+private struct LocalPoster: View {
+    @ObservedObject var model: JournalModel
+    let item: LibraryItem
+    @State private var cover: Data?
+    @AppStorage("hideCovers") private var hidden = false
+
+    var body: some View {
+        Poster(title: item.title, code: item.code, cover: cover,
+               favorite: item.favorite, rating: item.rating)
+            .task(id: hidden ? nil : item.modified) {
+                cover = nil
+                guard !hidden, item.deferredCover == true else { return }
+                await Task.yield()
+                if !Task.isCancelled { cover = try? model.complete(item).cover }
+            }
+            .onDisappear { cover = nil }
+    }
+}
+
 struct LibraryHome: View {
     @ObservedObject var model: JournalModel
     @Environment(\.dynamicTypeSize) private var type
@@ -122,7 +142,8 @@ struct LibraryHome: View {
     }
 
     var body: some View {
-        NavigationStack {
+        let visible = results
+        return NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -152,7 +173,7 @@ struct LibraryHome: View {
                     HStack {
                         Text(list ?? (shelf == .planned ? "未看" : shelf.rawValue)).font(.title2.bold())
                         Spacer()
-                        Text("\(results.count) 部").font(.subheadline).foregroundStyle(.secondary)
+                        Text("\(visible.count) 部").font(.subheadline).foregroundStyle(.secondary)
                     }
                     if !model.ready && !model.failure {
                         ProgressView()
@@ -168,15 +189,14 @@ struct LibraryHome: View {
                             Button("新增作品") { adding = true }.buttonStyle(.borderedProminent)
                             NavigationLink("连接服务器") { AccountView() }
                         }
-                    } else if results.isEmpty {
+                    } else if visible.isEmpty {
                         ContentUnavailableView("没有匹配的作品", systemImage: "magnifyingglass")
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 185 : 100),
                                                     spacing: 12, alignment: .top)], spacing: 18) {
-                            ForEach(results) { item in
+                            ForEach(visible) { item in
                                 NavigationLink(value: item.id) {
-                                    Poster(title: item.title, code: item.code, cover: item.cover,
-                                           favorite: item.favorite, rating: item.rating)
+                                    LocalPoster(model: model, item: item)
                                 }.buttonStyle(.plain).accessibilityIdentifier("library.card." + item.code)
                             }
                         }
@@ -215,24 +235,23 @@ struct LibraryHome: View {
 struct LocalDetail: View {
     @ObservedObject var model: JournalModel
     let id: UUID
-    @State private var editing = false
+    @State private var editing: LibraryItem?
     @State private var failure = false
 
     var body: some View {
         if let item = model.items.first(where: { $0.id == id }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Poster(title: item.title, code: item.code, cover: item.cover,
-                           favorite: item.favorite, rating: item.rating)
+                    LocalPoster(model: model, item: item)
                         .frame(maxWidth: 240).frame(maxWidth: .infinity)
                     HStack {
                         Button(item.favorite ? "取消收藏" : "收藏", systemImage: item.favorite ? "heart.fill" : "heart") {
-                            var changed = item
+                            guard var changed = try? model.complete(item) else { failure = true; return }
                             changed.favorite.toggle()
                             persist(changed)
                         }
                         Button("记录今天", systemImage: "calendar.badge.plus") {
-                            var changed = item
+                            guard var changed = try? model.complete(item) else { failure = true; return }
                             changed.watched.append(dayString(Date()))
                             persist(changed)
                         }
@@ -270,7 +289,7 @@ struct LocalDetail: View {
                             LazyHStack(alignment: .top) {
                                 ForEach(related) { row in
                                     NavigationLink(value: row.id) {
-                                        Poster(title: row.title, code: row.code, cover: row.cover).frame(width: 112)
+                                        LocalPoster(model: model, item: row).frame(width: 112)
                                     }.buttonStyle(.plain)
                                 }
                             }
@@ -279,8 +298,10 @@ struct LocalDetail: View {
                 }.padding().frame(maxWidth: 680)
             }
             .navigationTitle(item.code).navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("编辑") { editing = true }.accessibilityIdentifier("work.edit") }
-            .sheet(isPresented: $editing) { LocalEditor(model: model, item: item).modifier(PrivacyScreen()) }
+            .toolbar { Button("编辑") {
+                do { editing = try model.complete(item) } catch { failure = true }
+            }.accessibilityIdentifier("work.edit") }
+            .sheet(item: $editing) { full in LocalEditor(model: model, item: full).modifier(PrivacyScreen()) }
         }
     }
 
