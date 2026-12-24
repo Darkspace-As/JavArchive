@@ -6,36 +6,34 @@ import PrivateJournalCore
 @MainActor
 struct JournalApp: App {
     @StateObject private var model = JournalModel()
-    @Environment(\.scenePhase) private var phase
+    @StateObject private var connection = Connection()
 
     var body: some Scene {
         WindowGroup {
-            TabView {
-                JournalHome(model: model)
-                    .tabItem { Label("日记", systemImage: "book.closed") }
-                NavigationStack {
-                    Form {
-                        Section("隐私与存储") {
-                            Label("本机 SQLite", systemImage: "internaldrive")
-                            Text("数据保存在本机，不连接外部网站或服务器。系统备份不包含此目录；当前尚无导出功能。")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                        Section("关于") {
-                            LabeledContent("版本", value: "0.1.0 · 开发候选")
-                        }
-                    }
-                    .navigationTitle("设置")
-                }
-                .tabItem { Label("设置", systemImage: "gearshape") }
-            }
-            .overlay {
-                if phase != .active {
-                    Rectangle().fill(.background).ignoresSafeArea()
-                        .overlay { Image(systemName: "lock.shield").font(.largeTitle).foregroundStyle(.secondary) }
-                        .accessibilityLabel("隐私遮罩")
+            Group {
+                if let account = connection.current {
+                    ServerTabs(account: account).id(account.id)
+                } else {
+                    LocalTabs(model: model).task { model.openIfNeeded() }
                 }
             }
-            .task { model.openIfNeeded() }
+            .environmentObject(connection)
+            .tint(.archiveRose)
+            .modifier(PrivacyScreen())
+        }
+    }
+}
+
+struct PrivacyScreen: ViewModifier {
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if phase != .active {
+                Rectangle().fill(.background).ignoresSafeArea()
+                    .overlay { Image(systemName: "lock.shield").font(.largeTitle).foregroundStyle(.secondary) }
+                    .accessibilityLabel("隐私遮罩")
+            }
         }
     }
 }
@@ -47,6 +45,23 @@ final class JournalModel: ObservableObject {
     @Published private(set) var hasNext = false
     @Published private(set) var ready = false
     @Published private(set) var failure = false
+    @Published private(set) var items: [PrivateJournalCore.LibraryItem] = []
+
+    private(set) var databaseURL: URL?
+
+    func complete(_ row: PrivateJournalCore.LibraryItem) throws -> PrivateJournalCore.LibraryItem {
+        if row.deferredCover != true { return row }
+        guard let full = try store?.work(id: row.id) else { throw JournalError.database }
+        return full
+    }
+
+    func save(_ item: PrivateJournalCore.LibraryItem) throws {
+        guard let store else { throw JournalError.database }
+        try store.save(item)
+        items.removeAll { $0.id == item.id }
+        items.insert(item.indexEntry, at: 0)
+    }
+
     private var store: JournalStore?
     private let size = 50
 
@@ -67,6 +82,7 @@ final class JournalModel: ObservableObject {
             try manager.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
                                       ofItemAtPath: url.path)
             store = candidate
+            databaseURL = url
             ready = true
             reload(page: 0)
         } catch {
@@ -78,6 +94,7 @@ final class JournalModel: ObservableObject {
     func reload(page requested: Int) {
         guard let store, requested >= 0 else { return }
         do {
+            items = try store.library(includeCovers: false)
             let rows = try store.entries(limit: size + 1, offset: requested * size)
             entries = Array(rows.prefix(size))
             hasNext = rows.count > size

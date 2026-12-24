@@ -157,9 +157,9 @@ private struct EntryEditor: View {
             try save(entry)
             dismiss()
         } catch JournalError.invalidEntry {
-            error = "请检查标题、日期、评分和笔记长度。"
+            self.error = "请检查标题、日期、评分和笔记长度。"
         } catch {
-            error = "保存失败，原有记录未被重置。"
+            self.error = "保存失败，原有记录未被重置。"
         }
     }
 }

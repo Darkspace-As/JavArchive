@@ -18,6 +18,7 @@ from app.catalog.schemas import WorkInput
 from app.catalog.tables import plugin_approvals, plugin_configs, plugin_runs
 from app.plugins.registry import discover, details
 from app.sources.http_feed import FEED_ID
+from app.plugins.registry import ONLINE
 
 
 def lookup(plugin_id):
@@ -73,7 +74,7 @@ def describe(db, plugin):
         "manifest": manifest.model_dump(), "enabled": settings["enabled"],
         "config": settings["config"], "config_schema": plugin.config_model.model_json_schema(),
         "input_schema": plugin.input_model.model_json_schema(),
-        "source_only": manifest.id == FEED_ID,
+        "source_only": manifest.id in ONLINE,
         "permission": permission_state(db, plugin),
     }
 
@@ -107,10 +108,10 @@ def execute(plugin_id, config, payload):
     if not info["compatible"]:
         raise ValueError("Plugin incompatible")
     path = os.getenv("JAVARCHIVE_OFFLINE_SOCKET")
-    if path and plugin_id != FEED_ID:
+    if path and plugin_id not in ONLINE:
         from app.plugins.transport import remote_execute
         return remote_execute(path, plugin_id, config, payload, info["fingerprint"])
-    if plugin_id != FEED_ID and not info["builtin"]:
+    if plugin_id not in ONLINE and not info["builtin"]:
         raise ValueError("Third-party execution requires isolated runner")
     return execute_local(plugin_id, config, payload)
 
@@ -161,7 +162,7 @@ def finish(db, run_id, status, **values):
 
 def run(db, plugin_id, payload, mode):
     plugin = lookup(plugin_id)
-    if plugin_id == FEED_ID:
+    if plugin_id in ONLINE:
         raise HTTPException(409, "Use an authorized source profile for online provider runs")
     if plugin.manifest.kind == "exporter" and mode != "preview":
         raise HTTPException(409, "Exporter only supports read-only output")

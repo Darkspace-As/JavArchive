@@ -9,16 +9,19 @@ from javarchive_sdk import ENTRY_GROUP, Manifest
 
 from app.sources.http_feed import AuthorizedFeed, FEED_ID
 
+from app.sources.tvmaze import TVMAZE, TVMaze
+
+ONLINE = frozenset((FEED_ID, TVMAZE))
 OFFICIAL = "javarchive-official-plugins"
 CORE_VERSION = (1, 0, 0)
 BUILTINS = frozenset(("javarchive.synthetic", "javarchive.json-importer",
-                     "javarchive.normalizer", "javarchive.json-exporter", FEED_ID))
+                     "javarchive.normalizer", "javarchive.json-exporter", *ONLINE))
 
 
 def compatible(manifest):
     def version(value):
         return tuple(map(int, value.split(".")))
-    return (("network:approved-feed" not in manifest.permissions or manifest.id == FEED_ID)
+    return (("network:approved-feed" not in manifest.permissions or manifest.id in ONLINE)
             and version(manifest.min_core_version) <= CORE_VERSION and
             (manifest.max_core_version_exclusive is None or
              CORE_VERSION < version(manifest.max_core_version_exclusive)))
@@ -38,10 +41,11 @@ def inventory():
             raise RuntimeError("Reserved built-in plugin ID")
         plugin = entry.load()()
         manifest = Manifest.model_validate(plugin.manifest.model_dump())
-        if entry.name != manifest.id or manifest.id in found or manifest.id == FEED_ID:
+        if entry.name != manifest.id or manifest.id in found or manifest.id in ONLINE:
             raise RuntimeError("Invalid or duplicate trusted plugin ID")
         found[manifest.id] = (plugin, distribution, entry.dist.version)
     found[FEED_ID] = (AuthorizedFeed(), "core", "1.0.0")
+    found[TVMAZE] = (TVMaze(), 'core', '1.0.0')
     return found
 
 

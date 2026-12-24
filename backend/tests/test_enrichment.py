@@ -83,6 +83,13 @@ def test_private_cover(client):
     data = base64.b64encode(out.getvalue()).decode()
     assert c.put(path, json={"data": data, "authorization_note": " "}).status_code == 422
     assert c.put(path, json={"data": "bad", "authorization_note": "Fixture"}).status_code == 422
+    # Only PNG/JPEG enter the cover pipeline. Reject even an ordinary TIFF.
+    other = BytesIO()
+    Image.new("RGB", (5, 5), "blue").save(other, "TIFF")
+    rejected = c.put(path, json={"data": base64.b64encode(other.getvalue()).decode(),
+                                 "authorization_note": "Synthetic TIFF"})
+    assert rejected.status_code == 422
+    assert c.get(path).status_code == 404
     result = c.put(path, json={"data": data, "authorization_note": "Synthetic artwork"})
     assert result.status_code == 204, result.text
     info = c.get("/api/v1/enrichment/cover-info/"+id_).json()

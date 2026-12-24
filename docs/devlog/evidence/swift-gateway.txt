@@ -1,0 +1,8 @@
+Release suite with 200 x 200000 capacity enabled, two environment-specific cases run separately
+	 Executed 16 tests, with 2 tests skipped and 0 failures (0 unexpected) in 3.127 (3.127) seconds
+untrusted
+Test Case 'ServerTests.testUnavailableTestGateway' passed (0.025 seconds)
+disconnected
+Test Case 'ServerTests.testUnavailableTestGateway' passed (0.004 seconds)
+sdock4
+Test Case 'ServerTests.testDisposableServer' passed (18.395 seconds)

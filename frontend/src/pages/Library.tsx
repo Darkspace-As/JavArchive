@@ -73,7 +73,9 @@ export function WorkDetail({id, back, changed}: {id: string; back: () => void; c
           {([['studios',w.studio_id],['publishers',w.publisher_id],['series',w.series_id],['sources',w.source_id]] as [Kind,string|null][]).map(([kind,rid]) => <div className="dlrow" key={kind}><dt>{t(kinds[kind])}</dt><dd>{rid ? <RefLabel kind={kind} id={rid}/> : '—'}</dd></div>)}
           <dt>{t("人员")}</dt><dd>{w.people_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="people" id={rid}/></span>)}</dd>
           <dt>{t("分类")}</dt><dd>{w.tag_ids.map(rid => <span className="chip" key={rid}><RefLabel kind="tags" id={rid}/></span>)}</dd>
-          <dt>{t("来源记录")}</dt><dd>{w.source_reference || '—'}</dd></dl></div>
+          <dt>{t("来源记录")}</dt><dd>{w.namespace==='tvmaze'&&/^[1-9]\d{0,8}$/.test(w.identifier)
+            ? <a href={'https://www.tvmaze.com/shows/'+w.identifier} target="_blank" rel="noreferrer">TVmaze · CC BY-SA</a>
+            : w.source_reference || '—'}</dd></dl></div>
         <CoverPanel key={id} id={id}/>
         <AliasPanel key={id} kind="works" id={id}/>
         <PersonalPanel workId={id}/>

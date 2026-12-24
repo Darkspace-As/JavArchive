@@ -12,7 +12,9 @@ from app.catalog.schemas import WorkInput
 from app.catalog.tables import source_profiles as table
 from app.catalog.tables import collection_tasks
 from app.plugins import service as plugins
-from app.plugins.registry import discover
+from app.plugins.registry import discover, ONLINE
+from app.sources.tvmaze import TVMAZE
+from subprocess import CalledProcessError, TimeoutExpired
 from app.sources.cursor import current
 from app.sources import http_feed
 
@@ -26,7 +28,7 @@ def capabilities(plugin):
 
 def allowed(plugin):
     caps = capabilities(plugin)
-    return bool(caps and (caps.offline or plugin.manifest.id == http_feed.FEED_ID))
+    return bool(caps and (caps.offline or plugin.manifest.id in ONLINE))
 
 
 def validate_binding(plugin, config, interval):
@@ -90,6 +92,14 @@ def save(db, body, source_id=None):
     clean = validate(body)
     values = body.model_dump(mode="json")
     values["config"] = clean
+    if body.plugin_id == TVMAZE:
+        if "source_reference" not in body.fields:
+            raise HTTPException(422, "Include source_reference for TVmaze attribution")
+        if db.get_bind().dialect.name == "postgresql":
+            db.execute(sa.text("SELECT pg_advisory_xact_lock(672704)"))
+        existing = db.scalar(sa.select(table.c.id).where(table.c.plugin_id == TVMAZE))
+        if existing and existing != source_id:
+            raise HTTPException(409, "Reuse the existing TVmaze profile")
     if body.plugin_id == http_feed.FEED_ID:
         # Serialize alias assignment in PostgreSQL. One profile per feed alias.
         if db.get_bind().dialect.name == "postgresql":
@@ -141,7 +151,7 @@ def preview(db, source_id, request):
         raise HTTPException(422, "Provider input or configuration invalid") from exc
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(seconds=row["min_interval_seconds"])
-    if row["plugin_id"] == http_feed.FEED_ID:
+    if row["plugin_id"] in ONLINE:
         recent = db.scalar(sa.select(sa.func.max(collection_tasks.c.last_attempt_at)).where(
             collection_tasks.c.source_id == source_id))
         if recent and (recent if recent.tzinfo else recent.replace(tzinfo=timezone.utc)) > cutoff:
@@ -158,6 +168,7 @@ def preview(db, source_id, request):
         db.rollback()
         raise HTTPException(429, "Source preview interval has not elapsed")
     db.commit()
+    failure = HTTPException(422, "Source preview failed")
     try:
         result = plugins.execute(row["plugin_id"], config, payload)
         if not plugins.settings_for(db, row["plugin_id"])["enabled"]:
@@ -169,6 +180,13 @@ def preview(db, source_id, request):
             validated = WorkInput.model_validate(data)
             works.append(validated.model_dump(mode="json", include=selected_fields))
         status = "succeeded"
+    except (CalledProcessError, TimeoutExpired) as exc:
+        status, works = "failed", []
+        code = getattr(exc, "returncode", None)
+        if code == http_feed.RATE_LIMIT_EXIT:
+            failure = HTTPException(429, "Provider rate limit")
+        elif code == http_feed.TRANSIENT_EXIT or isinstance(exc, TimeoutExpired):
+            failure = HTTPException(503, "Provider temporarily unavailable")
     except Exception:
         status = "failed"
         works = []
@@ -176,5 +194,5 @@ def preview(db, source_id, request):
                                    table.c.last_preview_at == now).values(last_status=status))
     db.commit()
     if status == "failed":
-        raise HTTPException(422, "Source preview failed")
+        raise failure
     return {"produced": len(works), "works": works, "offline": caps.offline}

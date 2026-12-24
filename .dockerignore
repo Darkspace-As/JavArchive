@@ -15,3 +15,14 @@ private-tls
 **/*.key
 backup-status
 image-artifact
+*.p12
+*.pfx
+*.p8
+*.mobileprovision
+*.ipa
+**/*.p12
+**/*.pfx
+**/*.p8
+**/*.mobileprovision
+**/*.ipa
+apps/ios/device-build

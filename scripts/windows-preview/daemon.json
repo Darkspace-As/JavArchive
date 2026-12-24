@@ -1,0 +1,7 @@
+{
+  "hosts": ["unix:///var/run/docker.sock"],
+  "bip": "172.30.244.1/24",
+  "default-address-pools": [{"base":"172.30.248.0/21", "size":24}],
+  "log-driver": "local",
+  "log-opts": {"max-size":"10m","max-file":"3"}
+}

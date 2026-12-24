@@ -1,0 +1,40 @@
+Engine 28.5.2
+Docker Compose version v2.40.3
+api Up 29 seconds (healthy) 8000/tcp
+db Up 37 seconds (healthy) 5432/tcp
+https Up 18 seconds 80/tcp, 127.0.0.1:56456->8443/tcp
+migrate Exited (0) 30 seconds ago
+offline-runner Up 37 seconds (healthy)
+scheduler Up 29 seconds 8000/tcp
+web Up 18 seconds 80/tcp, 8080/tcp
+worker Up 29 seconds 8000/tcp
+postgres (PostgreSQL) 16.16
+Upgrade smoke: old schema, preserved record, fourteen revisions, repeat upgrade verified.
+Live preview count 10 selected TVmaze ID 768
+succeeded 1 0 0 None
+succeeded 0 1 0 None
+succeeded 0 0 1 None
+Verified enrichment, deduplication, personal data and logout
+Verified HTTPS, cookie flags, Host, Origin, metadata, private fields and expired session
+Matched restored works, personal records, viewings and schema in restore_1632ab92e8774434_ci_test
+Verified HTTPS, cookie flags, Host, Origin, metadata, private fields and expired session
+Matched complete snapshots after service restart
+Swift sdock2
+Test Case 'ServerTests.testDisposableServer' passed (19.353 seconds)
+Swift untrusted
+Test Case 'ServerTests.testUnavailableTestGateway' passed (0.028 seconds)
+Swift disconnected
+Test Case 'ServerTests.testUnavailableTestGateway' passed (0.105 seconds)
+Gateway check, service status, no trust, disconnected
+sdock3
+Test Case 'ServerTests.testDisposableServer' passed (18.858 seconds)
+untrusted
+Test Case 'ServerTests.testUnavailableTestGateway' passed (0.023 seconds)
+disconnected
+Test Case 'ServerTests.testUnavailableTestGateway' passed (0.004 seconds)
+72 passed, 3 warnings in 24.30s
+43 passed in 1.26s
+Found 1 known vulnerability in 1 package
+Name   Version ID              Fix Versions
+------ ------- --------------- ------------
+pillow 13.0.0  CVE-2026-137940

@@ -46,6 +46,7 @@ function Editor({providers,initial,close}:{providers:Provider[];initial?:Profile
   const [dirty,setDirty]=useState(!initial),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [result,setResult]=useState<Result|null>(null)
   const provider=providers.find(p=>p.manifest.id===form.plugin_id)
+  const tv = form.plugin_id === 'javarchive.tvmaze'
   function change(values:Partial<ProfileInput>){setForm(p=>({...p,...values}));setDirty(true);setResult(null)}
   async function save(){
     setBusy(true);setError('');setNotice('')
@@ -80,15 +81,15 @@ function Editor({providers,initial,close}:{providers:Provider[];initial?:Profile
   return <Page title={saved?'配置来源':'新建来源'} caption="仅使用已审核插件和服务器批准的来源" action={<button onClick={close}>{t("返回")}</button>}>
     <form className="panel form" onSubmit={e=>{e.preventDefault();void save()}}>
       <label>{t("来源名称")}<input required maxLength={250} value={form.name} onChange={e=>change({name:e.target.value})}/></label>
-      <label>{t("来源插件")}<select value={form.plugin_id} onChange={e=>{const p=providers.find(x=>x.manifest.id===e.target.value);change({plugin_id:e.target.value,mode:p?.capabilities.modes[0]??'full',fields:[],enabled:false,authorized:false,authorization_note:'',min_interval_seconds:p?.capabilities.offline===false?Math.max(60,form.min_interval_seconds):form.min_interval_seconds});setConfig(JSON.stringify(p?.feed_aliases?.length?{feed:p.feed_aliases[0]}:{},null,2))}}>
+      <label>{t("来源插件")}<select value={form.plugin_id} onChange={e=>{const p=providers.find(x=>x.manifest.id===e.target.value);change({plugin_id:e.target.value,mode:p?.capabilities.modes[0]??'full',fields:p?.manifest.id==='javarchive.tvmaze'?[...p.capabilities.fields]:[],enabled:false,authorized:false,authorization_note:'',min_interval_seconds:p?.manifest.id==='javarchive.tvmaze'?15:p?.capabilities.offline===false?Math.max(60,form.min_interval_seconds):form.min_interval_seconds});setConfig(JSON.stringify(p?.feed_aliases?.length?{feed:p.feed_aliases[0]}:{},null,2))}}>
         {!provider&&<option value={form.plugin_id}>{t("当前插件不可用")}</option>}{providers.map(p=><option key={p.manifest.id} value={p.manifest.id}>{p.manifest.name}</option>)}</select></label>
       <label>{t("采集模式")}<select value={form.mode} onChange={e=>change({mode:e.target.value})}>{provider?.capabilities.modes.map(m=><option key={m} value={m}>{modeNames[m]??m}</option>)}</select></label>
       <fieldset><legend>{t("字段选择")}</legend><p>{t("编号、命名空间和名称必选；其他字段按插件支持范围配置。")}</p>
-      {provider?.capabilities.fields.map(field=><label key={field} className="inline"><input type="checkbox" checked={form.fields.includes(field)} onChange={e=>change({fields:e.target.checked?[...form.fields,field]:form.fields.filter(x=>x!==field)})}/>{fieldNames[field]??field}</label>)}</fieldset>
+      {provider?.capabilities.fields.map(field=><label key={field} className="inline"><input type="checkbox" disabled={tv&&field==="source_reference"} checked={form.fields.includes(field)} onChange={e=>change({fields:e.target.checked?[...form.fields,field]:form.fields.filter(x=>x!==field)})}/>{fieldNames[field]??field}</label>)}</fieldset>
       <label>{t("来源优先级（0–100，越大越高）")}<input type="number" min={0} max={100} step={1} required value={form.priority} onChange={e=>change({priority:Number(e.target.value)})}/></label>
       <label>{t("合并策略")}<select value={form.merge_policy} onChange={e=>change({merge_policy:e.target.value as ProfileInput['merge_policy']})}><option value="fill_only">{t("仅补全（推荐）")}</option><option value="priority">{t("按优先级更新")}</option></select></label>
       <small>{t("两种策略均保护锁定字段；优先级按字段上次写入时记录的值比较，不自动回溯更新。")}</small>
-      <label>{t("来源最小执行间隔（秒）")}<input type="number" min={provider?.capabilities.offline===false?60:15} max={86400} required value={form.min_interval_seconds} onChange={e=>change({min_interval_seconds:Number(e.target.value)})}/></label>
+      <label>{t("来源最小执行间隔（秒）")}<input type="number" min={!tv&&provider?.capabilities.offline===false?60:15} max={86400} required value={form.min_interval_seconds} onChange={e=>change({min_interval_seconds:Number(e.target.value)})}/></label>
       <label>{t("插件参数 JSON（不要填写密钥）")}<textarea value={config} onChange={e=>{setConfig(e.target.value);setDirty(true);setResult(null)}}/></label>
       {provider?.feed_aliases?.length? <p>服务器已登记来源代号：{provider.feed_aliases.join('、')}。配置示例：<code>{JSON.stringify({feed:provider.feed_aliases[0]})}</code>{t("；不可填写任意网址。")}</p>:null}
       {provider&&<details><summary>{t("参数规范")}</summary><pre>{JSON.stringify(provider.config_schema,null,2)}</pre></details>}
@@ -99,13 +100,21 @@ function Editor({providers,initial,close}:{providers:Provider[];initial?:Profile
     </form>
     {saved&&<SchedulePanel key={saved.id} sourceId={saved.id} mode={saved.mode} sourceEnabled={saved.enabled} dirty={dirty} minInterval={saved.min_interval_seconds}/>}
     <div className="panel form"><h2>{t("连接验证与数据预览")}</h2><p>{t("在线来源预览将发起受限 HTTPS 请求；离线来源仅为本地试运行。启用来源及插件、保存配置后可预览。")}</p>
-      {saved?.mode==='lookup'&&<label>{t("指定编号")}<input maxLength={160} value={identifier} onChange={e=>setIdentifier(e.target.value)}/></label>}
+      {tv&&<p>输入剧名预览，再选择一个编号提交。数字片名请加 ? 前缀。查询会发送至 <a href="https://www.tvmaze.com/api" rel="noreferrer" target="_blank">TVmaze · CC BY-SA</a>。重新提交同一编号可更新资料。</p>}
+      {saved?.last_collection_at&&<small>上次入库检查 · {new Date(saved.last_collection_at).toLocaleString()}</small>}
+      {saved?.mode==='lookup'&&<label>{t("指定编号")}<input maxLength={160} value={identifier} onChange={e=>{setIdentifier(e.target.value);setResult(null)}}/></label>}
       <div className="toolbar"><button disabled={busy||dirty||!saved?.enabled||(saved.mode==='lookup'&&!identifier.trim())} onClick={preview}>{t("测试并预览")}</button>
-      <button className="primary" disabled={busy||dirty||!saved?.enabled||(saved.mode==='lookup'&&!identifier.trim())} onClick={enqueue}>{t("提交后台导入")}</button></div>
+      <button className="primary" disabled={busy||dirty||(tv&&!/^[1-9]\d{0,8}$/.test(identifier))||!saved?.enabled||(saved.mode==='lookup'&&!identifier.trim())} onClick={enqueue}>{t("提交后台导入")}</button></div>
       {saved?.mode==='incremental'&&<small>最近读取的已保存游标：{saved.sync_cursor??'尚未同步'}；预览不推进游标，配置变化后可能重新同步。</small>}
       {saved?.last_preview_at&&<small>最近预览：{new Date(saved.last_preview_at).toLocaleString()} · {saved.last_status}</small>}
       {notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="error">{error}</p>}
-      {result&&<><p>返回 {result.produced} 条资料</p><pre>{JSON.stringify(result.works,null,2)}</pre></>}
+      {result&&<><p>返回 {result.produced} 条资料</p>{tv?result.works.map(row=><article key={String(row.identifier)}>
+        <h3>{String(row.title)} · {String(row.release_date??'—')}</h3>
+        <p>{String(row.description??'')}</p>
+        <button disabled={busy} aria-pressed={identifier===row.identifier} onClick={()=>setIdentifier(String(row.identifier))}>
+          {identifier===row.identifier?'已选':'选择'} #{String(row.identifier)}
+        </button>
+      </article>):<pre>{JSON.stringify(result.works,null,2)}</pre>}</>}
     </div>
   </Page>
 }

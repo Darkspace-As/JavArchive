@@ -14,3 +14,10 @@ PUT 为整条替换。400 系列错误不返回数据库细节；未知关联 42
 
 ## v0.2.0
 POST /auth/login 接收 username 与 password；GET /auth/me 检查会话，POST /auth/logout 注销。除健康检查、登录及接口描述外，资料接口均需会话 Cookie。GET /stats 返回真实计数。GET /works 新增 q、ref_kind 与 ref_id（后两者同时提供）；字典列表新增 q。禁止跨站写入。
+
+
+## 作品视图与在线预览
+
+GET /api/v1/works 支持可选 shelf=recent、favorite、rated、viewed、planned。分别按资料更新时间、收藏状态、个人评分、实际观看日期、想看状态查询。先筛选后分页，沿用 q、limit、offset、ref_kind 与 ref_id。不传 shelf 保留既有排序。
+
+TVmaze 来源在 /api/v1/source-profiles/{id}/preview 使用 POST JSON 的 identifier 输入片名或编号。POST /api/v1/tasks 仅接受 source_id 和选定的数字 identifier。GET /api/v1/tasks/{id} 获取任务结果。[来源和限制](../plugins/sources-live.md)。所有接口须登录。

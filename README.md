@@ -12,19 +12,17 @@
 
 </div>
 
-## 产品整合（规划）
+## 原生应用与 Web
 
-JavArchive 将成为唯一长期产品仓库；计划迁入 JavArchive-Connect 原生 iPhone/iPad 工程，统一非露骨元数据、番号、收藏、评分和观看记录。现有后端及 Web 保留，知识库交付降为可选扩展。详见 [统一产品重构计划](docs/development/unified-product-plan.md)。当前整合分支不代表迁移已验收；不得据此删除 Connect。
+iPhone 和 iPad 是日常查询、收藏、评分和记录入口。首次使用可直接在本机建库，或登录私有 JavArchive 服务器。Web 负责资料管理、批量导入、来源配置、冲突审核和运维。连接模式与本机库分开存储。
 
-## 项目介绍
+- [没有 Mac 时从手机试用 Web](docs/deployment/phone-preview.md)
+- [当前验收](docs/development/current-acceptance.md) · [设备测试版安装](docs/development/device-beta.md)
+- [iOS 安装、备份与恢复](apps/ios/README.md)
+- [真实来源接入与配置](docs/plugins/sources-live.md)
+- [本轮验证结果](docs/devlog/round-two.md)
 
-JavArchive 将结构化资料、检索、插件、任务调度和私人记录集中在同一工作区。无需依赖本地媒体文件。默认单管理员、仅本机访问。
-
-**当前状态：发布候选版本，不是正式稳定版。** RC.8 已通过全部 5 项 CI（66 后端、8 前端、19 运维测试，含真实隔离 HTTPS 与加密恢复）。RC.9 后端、前端、集成及私有 HTTPS 作业通过；浏览器环境安装失败，实际依赖审计发现问题。收尾提交修正运行器及依赖版本并加强审计门槛，尚待新 CI。实际授权来源、设备、生产私网与未达标性能仍是正式发布阻塞项。
-
-## 项目交付
-
-本轮开发在 RC.9 候选阶段收尾，不创建稳定版 tag/Release，不部署生产。完整功能清单、实际测试证据及后续维护事项见 [交付报告](docs/development/handoff.md)。
+当前为开发候选。Apple SDK 构建、真实设备和 JavDB 授权尚待验收。Connect 旧仓库未取回，保留其历史与安装数据。未发布 IPA、稳定版或公网服务。
 
 ## 正式发布验收
 
@@ -49,7 +47,7 @@ JavArchive 将结构化资料、检索、插件、任务调度和私人记录集
 前提：Git、Docker Engine 与 Docker Compose v2。使用仓库当前代码构建；不提供未经验证的公开镜像。
 
 ```sh
-git clone https://github.com/Darkspace-As/JavArchive.git
+git clone -b feat/codex-usable-app https://github.com/Darkspace-As/JavArchive.git
 cd JavArchive
 cp .env.example .env
 # 设置独立随机数据库密码及管理员密码（至少16位，推荐24位以上）
@@ -63,7 +61,7 @@ curl -f http://127.0.0.1:8080/api/v1/health
 
 ## 数据来源与自动更新
 
-内置 Synthetic catalog 是合成测试插件，不是真实网络来源。JSON importer、CSV/JSON 导入可接收合法持有的结构化资料。离线来源和经过服务器登记、明确授权的 JSON 来源可配置任务与固定间隔计划。在线来源每次读取一页（最多100条），成功后推进游标；默认关闭。不支持任意 URL、HTML 抓取、网站登录或绕过访问限制。参见 [授权 JSON 来源接入](docs/plugins/authorized-json-feed.md)。真实来源尚未登记或验证。
+内置 Synthetic catalog 是合成测试插件，不是真实网络来源。JSON importer、CSV/JSON 导入可接收合法持有的结构化资料。离线来源和经过服务器登记、明确授权的 JSON 来源可配置任务与固定间隔计划。在线来源每次读取一页（最多100条），成功后推进游标；默认关闭。不支持任意 URL、HTML 抓取、网站登录或绕过访问限制。参见 [授权 JSON 来源接入](docs/plugins/authorized-json-feed.md)。另有默认关闭的 TVmaze 适配器，已通过片名查询、指定编号入库、补全与重复刷新。按[来源清单](docs/plugins/sources-live.md)启用。
 
 ## 插件安全
 
@@ -94,6 +92,7 @@ Python 3.12 · FastAPI · SQLAlchemy · PostgreSQL 16 · React 19 · TypeScript 
 
 ```text
 JavArchive/
+├── apps/ios/                SwiftUI 应用与 SQLite 核心
 ├── backend/                 API、业务模块、迁移、测试
 ├── frontend/                Web 与 PWA
 ├── packages/plugin-sdk/     插件契约

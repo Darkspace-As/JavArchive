@@ -7,11 +7,11 @@ from pathlib import Path
 from app.plugins.registry import details, discover
 from app.plugins.service import execute_local
 from app.plugins.transport import MAX_REQUEST, MAX_RESPONSE, receive, send
-from app.sources.http_feed import FEED_ID
+from app.plugins.registry import ONLINE
 
 
 def process(body):
-    if body["id"] == FEED_ID:
+    if body["id"] in ONLINE:
         raise ValueError("Network provider prohibited")
     plugin = discover()[body["id"]]
     info = details(plugin)

@@ -1,0 +1,45 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd /var/lib/private-preview
+export PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
+case "${1:-status}" in
+status)
+    if [[ ! -s pid ]] || ! grep -aFq "scripts/phone_node.py" "/proc/$(cat pid)/cmdline" 2>/dev/null; then
+        echo '{"stage":"stopped","url":""}'
+    else
+        cat stage.json
+    fi
+    ;;
+start) exec /usr/local/sbin/ja-start ;;
+stop)
+    exec 9>/run/ja-start.lock
+    flock -w 55 9
+    if test -s pid; then
+        p="$(cat pid)"
+        if [[ "$p" =~ ^[0-9]+$ ]] && test -r "/proc/$p/cmdline" && grep -aFq "scripts/phone_node.py" "/proc/$p/cmdline"; then kill -TERM "$p"; fi
+    fi
+    flock -w 50 /run/ja-node.lock true
+    cd /opt/javarchive
+    python3 scripts/phone_preview.py stop >/dev/null 2>&1
+    ;;
+password) cat admin ;;
+consent)
+    python3 - <<'PY'
+import json,subprocess
+from urllib.parse import urlencode
+s=json.loads(subprocess.check_output(["tailscale","status","--json"]))
+if s["BackendState"]=="Running" and s["Self"].get("ID") and not s.get("CertDomains"):
+    print("https://login.tailscale.com/f/serve?"+urlencode({"node":s["Self"]["ID"]}))
+PY
+    ;;
+login)
+    if ! (tailscale status --json || true) | python3 -c 'import sys,json;sys.exit(json.load(sys.stdin).get("BackendState")!="NeedsLogin")';then exit 1;fi
+    if ! pgrep -fx 'tailscale up .*' >/dev/null; then
+        nohup tailscale up --hostname="$(cat hostname)" --accept-dns=false --accept-routes=false --timeout=20m </dev/null >/dev/null 2>&1 &
+        sleep 3
+    fi
+    (tailscale status --json || true) | python3 -c 'import json,sys;print(json.load(sys.stdin).get("AuthURL",""))'
+    ;;
+*) exit 2 ;;
+esac

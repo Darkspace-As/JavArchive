@@ -1,15 +1,59 @@
 """Real browser smoke, only on a disposable loopback Compose catalog."""
 import os
+from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
-BASE = "http://127.0.0.1:8080"
+class LoopbackRelay(BaseHTTPRequestHandler):
+    """Disconnect at the server boundary, including requests from service workers.
+
+    Browser route interception does not reliably see service-worker traffic.
+    Forward only to the disposable local Web instance. Never log request paths.
+    """
+    def log_message(self, *args):
+        pass
+
+    def forward(self):
+        if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
+            self.send_error(400)
+            return
+        if self.server.offline or (self.server.lose_logout and self.path == "/api/v1/auth/logout"):
+            self.close_connection = True
+            return
+        conn = HTTPConnection("127.0.0.1", 8080, timeout=25)
+        hop = {"connection", "transfer-encoding", "keep-alive", "proxy-connection"}
+        try:
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            conn.request(self.command, self.path, body or None, {
+                k: v for k, v in self.headers.items() if k.lower() not in hop})
+            response = conn.getresponse()
+            self.send_response_only(response.status)
+            for key, value in response.getheaders():
+                if key.lower() not in hop:
+                    self.send_header(key, value)
+            self.end_headers()
+            self.wfile.write(response.read())
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
+            pass
+        finally:
+            conn.close()
+
+    do_GET = do_POST = do_PUT = do_DELETE = forward
+
+
 TITLE = "Synthetic browser fixture"
 NOTE = "Synthetic private note"
 
 
 def check_engine(engine, name):
     browser = engine.launch(headless=True)
+    relay = ThreadingHTTPServer(("127.0.0.1", 0), LoopbackRelay)
+    relay.offline = relay.lose_logout = False
+    Thread(target=relay.serve_forever, daemon=True).start()
+    BASE = f"http://127.0.0.1:{relay.server_port}"
     try:
         context = browser.new_context(viewport={"width": 1440, "height": 900})
         page = context.new_page()
@@ -63,12 +107,12 @@ def check_engine(engine, name):
         assert page.evaluate("sessionStorage.getItem('javarchive-reauth-required-v1')") is None
         # Simulate loss of the logout response: the current tab remains locked.
         page.locator(".desktop-sidebar").get_by_role("button", name="Settings", exact=True).click()
-        page.route("**/api/v1/auth/logout", lambda route: route.abort())
+        relay.lose_logout = True
         page.get_by_role("button", name="Lock workspace", exact=True).click()
         expect(page.get_by_role("alert")).to_contain_text("server session revocation was not confirmed")
         expect(page.locator(".shell")).to_have_count(0)
         assert page.request.get(BASE + "/api/v1/auth/me").ok
-        page.unroute("**/api/v1/auth/logout")
+        relay.lose_logout = False
         page.reload()
         expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
         page.get_by_label("Password", exact=True).fill(os.environ["ADMIN_PASSWORD"])
@@ -91,13 +135,27 @@ def check_engine(engine, name):
           return paths;
         }""")
         assert cached == ["/offline.html"], cached
+        # Check the browser transport independently, then disconnect the whole
+        # origin. The relay also covers workers outside Playwright page routing.
         context.set_offline(True)
+        assert page.evaluate("""async () => {
+          try { await fetch('/api/v1/health', {cache:'no-store'}); return false }
+          catch { return true }
+        }""")
+        relay.offline = True
+        context.set_offline(False)
         page.reload(wait_until="domcontentloaded")
+        assert page.evaluate("""async () => {
+          try { await fetch('/api/v1/health', {cache:'no-store'}); return false }
+          catch { return true }
+        }""")
         expect(page.get_by_text("Offline. Reconnect to your server and reload.", exact=True)).to_be_visible()
         assert not errors, errors[:3]
         context.close()
         print(f"{name}: login, search, detail, private note, navigation, translation, 5 viewports, logout passed.")
     finally:
+        relay.shutdown()
+        relay.server_close()
         browser.close()
 
 
@@ -108,7 +166,7 @@ def main():
         raise SystemExit("Browser smoke requires disposable CI")
     with sync_playwright() as p:
         for engine, name in ((p.chromium, "chromium"), (p.firefox, "firefox"), (p.webkit, "webkit")):
-            check_engine(engine, name)
+            check_engine(engine, f'{name}-{uuid4().hex[:10]}')
 
 
 if __name__ == "__main__":

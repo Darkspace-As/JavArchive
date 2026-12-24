@@ -1,5 +1,7 @@
 # 开发路线图
 
+当前执行第二轮产品化，见 [当前验收](development/current-acceptance.md) 和 [开发记录](devlog/round-two.md)。
+
 | 版本 | 交付与验收 |
 |---|---|
 | v0.0.1 | 工程骨架、健康检查、状态页、Compose、CI；真实运行测试通过后标记验收 |
