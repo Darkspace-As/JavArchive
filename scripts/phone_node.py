@@ -23,7 +23,8 @@ def private_file(name, generate):
     path = STATE / name
     if not path.exists():
         value = generate()
-        with path.open("x", encoding="ascii") as file:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="ascii") as file:
             file.write(value + "\n")
     if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077:
         raise ValueError("Unsafe node file")

@@ -26,7 +26,7 @@ def test_pinned_device_and_account(state):
         },
     }
     assert node.bind_identity(status) == "shelf.example.ts.net"
-    (state / "identity").chmod(0o600)
+    assert (state / "identity").stat().st_mode & 0o077 == 0
     for change in [
         {"ID": "node2"},
         {"UserID": 13},
@@ -41,8 +41,11 @@ def test_pinned_device_and_account(state):
 def test_admin_never_in_status(state):
     password = node.password()
     assert len(password) > 20
-    (state / "admin").chmod(0o600)
+    assert (state / "admin").stat().st_mode & 0o077 == 0
     assert node.password() == password
+    (state / "admin").chmod(0o644)
+    with pytest.raises(ValueError, match="Unsafe node file"):
+        node.password()
     node.save("ready", "https://shelf.example.ts.net:8443/")
     node.save("offline")
     assert json.loads((state / "stage.json").read_text()) == {

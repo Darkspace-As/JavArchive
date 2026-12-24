@@ -190,7 +190,12 @@ jobs:
           grep -qx 'npm_exit=0' audit/status.txt
 
   apple:
-    runs-on: macos-26
+    # Keep PR testing on Apple silicon and use the independent Intel pool for
+    # feature-branch device builds. Both use Xcode 26 and the iPhoneOS SDK.
+    runs-on: ${{ github.ref == 'refs/heads/feat/codex-usable-app' && 'macos-26-intel' || 'macos-26' }}
+    concurrency:
+      group: apple-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'ci' }}
+      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && (github.ref == 'refs/heads/feat/codex-usable-app' || github.head_ref == 'feat/codex-usable-app') }}
     defaults:
       run:
         working-directory: apps/ios
