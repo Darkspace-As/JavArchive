@@ -4,6 +4,20 @@ import CSQLite
 @testable import PrivateJournalCore
 
 final class RestoreTests: XCTestCase {
+    func testManualReferenceValidationAndLegacyPayload() throws {
+        var item = LibraryItem(code: "AB-123", title: "Sample")
+        let legacy = try JSONEncoder().encode(item)
+        XCTAssertFalse(String(decoding: legacy, as: UTF8.self).contains("javDBReference"))
+        XCTAssertNil(try JSONDecoder().decode(LibraryItem.self, from: legacy).javDBURL)
+        for value in ["http://javdb.com/v/a", "https://javdb.com.example/v/X", "https://u:p@javdb.com/v/X",
+                      "https://javdb.com/v/", "https://javdb.com/v/../", "https://javdb.com/v/X?token=X",
+                      "https://javdb.com/v/X#anchor", "https://javdb.com/v/%2f", "https://javdb.com/v/Ａ"] {
+            item.javDBReference = value
+            XCTAssertNil(item.javDBURL)
+            XCTAssertThrowsError(try item.validate())
+        }
+    }
+
     func testUpgradeAndIsolatedRestore() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -25,6 +39,7 @@ final class RestoreTests: XCTestCase {
             try store.save(JournalEntry(title: "Test \(i)", date: "2025-04-02", rating: nil, note: ""))
         }
         var item = LibraryItem(code: "ABC-012", title: "测试")
+        item.javDBReference = "https://javdb.com/v/Fixture77"
         item.favorite = true
         item.cover = Data([0,1,2,254,255])
         item.note = "keep me"
@@ -43,6 +58,10 @@ final class RestoreTests: XCTestCase {
         XCTAssertEqual(try copy.restore(data, preview: false).unchanged, 103)
         let reopened = try JournalStore(url: target)
         XCTAssertEqual(try reopened.library(matching: "abc"), [item])
+        XCTAssertEqual(try reopened.library(matching: "ａｂｃ０１２"), [item])
+        XCTAssertEqual(try reopened.library(matching: "abc 012"), [item])
+        XCTAssertEqual(try reopened.library(matching: "Fixture77").first?.javDBURL?.absoluteString,
+                       "https://javdb.com/v/Fixture77")
         XCTAssertEqual(try reopened.library(matching: "周末"), [item])
         XCTAssertEqual(try reopened.entries().first?.note, "original")
         XCTAssertEqual(try reopened.entries(offset: 100).count, 2)

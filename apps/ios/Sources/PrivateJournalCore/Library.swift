@@ -24,6 +24,16 @@ public struct LibraryItem: Identifiable, Equatable, Codable, Sendable {
     public var lists: [String] = []
     public var watched: [String] = []
     public var cover: Data?
+    public var javDBReference: String?
+
+    /// Only a manually entered canonical work page. Never persist query strings or user info.
+    public var javDBURL: URL? {
+        guard let value = javDBReference, value.hasPrefix("https://javdb.com/v/") else { return nil }
+        let token = value.dropFirst("https://javdb.com/v/".count)
+        guard (1...64).contains(token.utf8.count),
+              token.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
+        return URL(string: value)
+    }
     public var modified = Date()
 
     public init(id: UUID = UUID(), code: String, title: String) {
@@ -37,7 +47,8 @@ public struct LibraryItem: Identifiable, Equatable, Codable, Sendable {
     }
 
     func validate() throws {
-        guard (cover?.count ?? 0) <= 300_000, !identity.isEmpty, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        guard javDBReference == nil || javDBURL != nil,
+              (cover?.count ?? 0) <= 300_000, !identity.isEmpty, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               [title, people, studio, code].allSatisfy({ $0.utf8.count <= 2000 && !$0.contains("\0") }),
               note.utf8.count <= 40000, !note.contains("\0"),
               release.isEmpty || JournalEntry.validDate(release),
@@ -51,7 +62,14 @@ public struct LibraryItem: Identifiable, Equatable, Codable, Sendable {
 
     public func matches(_ query: String) -> Bool {
         let key = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return key.isEmpty || ([title, code, people, studio, note] + lists).contains {
+        if key.isEmpty { return true }
+        func compact(_ value: String) -> String {
+            value.precomposedStringWithCompatibilityMapping.lowercased()
+                .filter { !$0.isWhitespace && $0 != "-" }
+        }
+        let needle = compact(key)
+        if !needle.isEmpty && compact(code).contains(needle) { return true }
+        return ([title, code, people, studio, note, javDBReference ?? ""] + lists).contains {
             $0.localizedCaseInsensitiveContains(key)
         }
     }

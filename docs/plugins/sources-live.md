@@ -6,7 +6,7 @@
 | 官方插件 | plugins/official/metadata-tools/src/javarchive_official/__init__.py，合成、JSON、规范化、导出 | 离线，不提供外部资料 |
 | 授权增量 JSON | backend/app/sources/http_feed.py，编号标题、日期时长、说明来源，每页 100 | 默认无登记，需自有或获授权 HTTPS 地址及游标契约，目前不支持密钥，模拟测试通过 |
 | TVmaze | backend/app/sources/tvmaze.py，片名搜索、数字 ID 查询，标题、首播、单集时长、纯文本简介、来源链接 | [官方 API](https://www.tvmaze.com/api) 无密钥，CC BY-SA，真实读取与更新通过 |
-| JavDB | 主分支、整合分支及其可见历史未找到可用适配器。另有同账号 javdb-client-scripting 的 README 标明账号登录未实现 | [官网](https://javdb.com/about) 首页 HEAD 200。未确认获准的第三方登录回调、API 地址、允许字段与频次。网页状态不作为应用凭证，不导入 Cookie。需服务方文档、客户端登记和可交互的测试账号，密钥不要发到聊天或仓库 |
+| JavDB | 主分支、整合分支及其可见历史未找到可用适配器。本分支 apps/ios/App/LibraryHome.swift、PrivateJournalCore/Library.swift 支持本机手动填写官网作品书签，仅在用户点按时打开外部网页。另有同账号 javdb-client-scripting 的 README 标明账号登录未实现 | [官网](https://javdb.com/about) 首页 HEAD 200。未确认获准的第三方登录回调、API 地址、允许字段与频次。网页状态不作为应用凭证，不导入 Cookie。需服务方文档、客户端登记和可交互的测试账号，密钥不要发到聊天或仓库 |
 
 ## TVmaze 操作
 

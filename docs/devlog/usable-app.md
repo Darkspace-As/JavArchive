@@ -29,3 +29,9 @@ WSL Swift 6.1.2 核心 10 项通过，包含临时证书信任隔离于测试进
 Vite 开发及预览代理保留请求 Host，语言选择器提供可访问名称。测试用本机转发器统一断开页面与 Service Worker 对源站的访问，单独验证浏览器离线，保留缓存和注销断言。每轮使用独立测试编号，不删除旧数据。旧 Playwright 1.56 的 Firefox 在 Windows 出现并行配置错误，更新至 1.66.1，三款浏览器同一轮完整通过。覆盖登录、搜索、个人笔记、语言切换、五种屏宽、隐私锁、注销失败、退出与离线缓存。环境为 Windows + PostgreSQL + Uvicorn + Vite preview。Web 11 项、构建、release_check 和 docker compose config --quiet 通过，未跑容器端到端。
 
 新增 XCUITest 与临时 iPhone、iPad 运行脚本，接入 Apple CI。SwiftUI 与测试文件语法、Bash 语法、两份 YAML 解析通过。无 Apple SDK，尚未执行 xcodebuild。
+
+## JavDB 手动引用与检索
+
+本机编辑器支持粘贴规范的 JavDB 作品页，详情由用户主动选择在浏览器核对。仅支持 https://javdb.com/v/ 加字母数字 ID，不允许账号、令牌参数、片段或其他域名。只存用户提供的书签，不向网站自动发请求。搜索编号可省略空格和连字符，兼容全角。身份去重规则保持不变，避免升级时合并历史编号。
+
+Linux Swift 11 项全部通过，包括对旧记录、无效链接、独立恢复后链接一致性和检索的检查，并重新跑了 HTTPS 与真实来源测试。第二轮 Playwright 三引擎也通过。Apple [检查注释](https://github.com/Darkspace-As/JavArchive/actions/runs/51578741242/job/159415196428) 明确提示付款失败或支出上限，未执行构建。

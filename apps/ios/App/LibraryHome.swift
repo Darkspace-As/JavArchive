@@ -244,6 +244,11 @@ struct LocalDetail: View {
                             LabeledContent("演员", value: item.people.isEmpty ? "—" : item.people)
                             LabeledContent("片商", value: item.studio.isEmpty ? "—" : item.studio)
                             LabeledContent("来源", value: "本机 · 手动录入")
+                            if let url = item.javDBURL {
+                                Link(destination: url) {
+                                    Label("在浏览器核对 JavDB 作品页", systemImage: "arrow.up.right.square")
+                                }
+                            }
                             LabeledContent("更新", value: item.modified.formatted())
                         }.font(.subheadline).padding(.top, 6)
                     }
@@ -326,6 +331,13 @@ struct LocalEditor: View {
                     PhotosPicker(item.cover == nil ? "选择封面" : "更换封面", selection: $photo, matching: .images)
                     if item.cover != nil { Button("移除封面", role: .destructive) { item.cover = nil; photo = nil } }
                 }
+                Section {
+                    TextField("https://javdb.com/v/…", text: Binding(
+                        get: { item.javDBReference ?? "" },
+                        set: { item.javDBReference = $0.isEmpty ? nil : $0 }
+                    )).keyboardType(.URL).autocorrectionDisabled().textInputAutocapitalization(.never)
+                } header: { Text("JavDB 作品链接（选填）") }
+                footer: { Text("仅保存手动填写的官网链接，不含查询参数。点击详情中的链接才会打开网站。") }
                 Section("我的记录") {
                     Toggle("收藏", isOn: $item.favorite)
                     RatingPicker(rating: $item.rating)
@@ -365,6 +377,14 @@ struct LocalEditor: View {
     }
 
     private func save() {
+        if let raw = item.javDBReference {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            item.javDBReference = trimmed.isEmpty ? nil : trimmed
+            if item.javDBReference != nil && item.javDBURL == nil {
+                error = "请填写 https://javdb.com/v/ 后接作品 ID 的链接，去掉参数及片段。"
+                return
+            }
+        }
         item.lists = item.lists.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         item.modified = Date()
         do { try model.save(item); dismiss() }
