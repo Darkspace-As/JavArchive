@@ -30,16 +30,17 @@ def test_failed_backup_cleanup(tmp_path):
 def test_restore_only_new_database(tmp_path):
     folder = backup.create(tmp_path / 'private', fake_dump)
     calls = []
-    def restore(command, *, stdin=None):
+    def restore(command, *, stdin=None, stdout=None):
         calls.append(command)
         if stdin:
             assert stdin.read() == b'PGDMP synthetic fixture'
     target = backup.restore_new(folder, restore)
     assert target.startswith('javarchive_restore_')
-    assert calls[0][-1] == calls[1][-1] == target
-    assert 'createdb' in calls[0][0] and 'pg_restore' in calls[1][0]
-    assert '--single-transaction' in calls[1][0]
-    assert '--clean' not in calls[1][0]
+    assert calls[0] == ['exec pg_restore --list']
+    assert calls[1][-1] == calls[2][-1] == target
+    assert 'createdb' in calls[1][0] and 'pg_restore' in calls[2][0]
+    assert '--single-transaction' in calls[2][0]
+    assert '--clean' not in calls[2][0]
 
 
 def test_reject_symlink(tmp_path):
@@ -65,7 +66,7 @@ def test_encrypted_backup_restore_and_wrong_key(tmp_path):
     assert not (folder / backup.DUMP).exists()
     assert b"PGDMP synthetic fixture" not in (folder / backup.ENCRYPTED).read_bytes()
     calls = []
-    def restore(command, *, stdin=None):
+    def restore(command, *, stdin=None, stdout=None):
         calls.append(command)
         if stdin:
             assert stdin.read() == b"PGDMP synthetic fixture"
@@ -76,7 +77,7 @@ def test_encrypted_backup_restore_and_wrong_key(tmp_path):
         backup.restore_new(folder, restore, key=wrong)
     assert not calls
     backup.restore_new(folder, restore, key=key)
-    assert len(calls) == 2
+    assert len(calls) == 3
 
 
 def test_inventory_status_and_retention(tmp_path, monkeypatch):
@@ -100,3 +101,29 @@ def test_inventory_status_and_retention(tmp_path, monkeypatch):
     assert report["encrypted_count"] == 2 and report["count"] == 3
     assert report["schedule_hours"] == 24
     assert str(root) not in str(report) and "fixture passphrase" not in str(report)
+
+
+def test_preflight_and_rejected_restore_do_not_create_database(tmp_path):
+    folder = backup.create(tmp_path / 'private', fake_dump)
+    calls = []
+
+    def inspect(command, *, stdin, stdout):
+        calls.append(command)
+        assert stdin.read() == b'PGDMP synthetic fixture'
+        assert stdout == subprocess.DEVNULL
+
+    report = backup.preflight(folder, inspect)
+    assert report == {"schema": 1, "encrypted": False, "checksum_verified": True,
+                      "archive_toc_readable": True, "restored": False}
+    assert calls == [['exec pg_restore --list']]
+
+    def reject(command, *, stdin, stdout):
+        assert command == ['exec pg_restore --list']
+        raise subprocess.CalledProcessError(1, command)
+
+    with pytest.raises(subprocess.CalledProcessError):
+        backup.restore_new(folder, reject)
+
+    (folder / backup.DUMP).write_bytes(b'corrupted')
+    with pytest.raises(ValueError):
+        backup.preflight(folder, lambda *args, **kwargs: pytest.fail('must not invoke pg_restore'))

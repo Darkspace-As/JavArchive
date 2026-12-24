@@ -159,6 +159,10 @@ def put_personal(path, data):
 record = put_personal(personal_path, {'favorite': True, 'rating': 8, 'watch_status': 'watched',
     'note': 'Synthetic personal note', 'personal_tags': ['fixture'], 'revision': initial['revision']})
 assert record['favorite'] and record['rating'] == 8
+viewing = put_personal(personal_path + '/viewings/00000000-0000-4000-8000-000000000014',
+                       {'viewed_on': '2026-01-01'})
+assert viewing['viewed_on'] == '2026-01-01'
+assert call(personal_path + '/viewings')['count'] == 1
 folder = call('/personal/collections', {'name': 'CI collection'})
 assert put_personal('/personal/collections/' + folder['id'] + '/items/' + work_id,
                     {'enabled': True})['enabled']

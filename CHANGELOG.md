@@ -2,6 +2,8 @@
 
 ## Unreleased — unified archive integration
 
+- Add host-only backup preflight with strict manifest validation, decryption and archive TOC readability check before creating an isolated restore database. Keep legacy backup formats and add synthetic diary restore coverage. Full PostgreSQL/CI acceptance pending.
+
 - Add opt-in background lock and explicit workspace lock with tab-local reauthentication latch, logout failure handling, cookie rotation/revocation checks, and privacy-minimizing default HTTP access logging. Browser acceptance pending.
 
 - Add explicit private viewing diary with date, count, idempotent write/delete, Web controls and bounded private export; migration 0014. No automatic tracking or external provider change. Tests and device acceptance are pending.
