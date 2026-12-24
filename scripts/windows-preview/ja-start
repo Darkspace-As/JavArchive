@@ -1,0 +1,23 @@
+#!/bin/bash
+set -eu
+cd /root
+umask 077
+exec 9>/run/ja-start.lock
+flock -w 55 9
+export PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
+if ! tailscale status --json >/dev/null 2>&1 && ! pgrep -x tailscaled >/dev/null; then
+  install -d -m 700 /var/lib/tailscale /run/tailscale
+  nohup tailscaled --tun=userspace-networking --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --no-logs-no-support </dev/null 9>&- >/dev/null 2>&1 &
+fi
+if ! docker info >/dev/null 2>&1 && ! pgrep -x dockerd >/dev/null; then
+  nohup dockerd </dev/null 9>&- >/root/docker-engine.log 2>&1 &
+fi
+for i in {1..35}; do
+  if docker info >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+docker version --format '{{.Server.Version}}'
+if [[ "${1:-}" == "--engine" ]]; then exit; fi
+if ! flock -n /run/ja-node.lock true; then exit; fi
+cd /opt/javarchive
+nohup flock -n -o /run/ja-node.lock python3 scripts/phone_node.py </dev/null 9>&- >/root/ja-node.log 2>&1 &
