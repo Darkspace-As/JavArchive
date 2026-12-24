@@ -18,10 +18,10 @@
 
 ### GitHub Actions 手动签名
 
-1. 在 [账单设置](https://github.com/settings/billing) 确认允许私有仓库运行 macOS 作业。若有未结款项或预算限制，需账户持有人处理。
-2. 仅在确认允许在 GitHub 处理签名资料后，在[私有仓库 Actions Secrets](https://github.com/Darkspace-As/JavArchive/settings/secrets/actions) 配置下表。不要用普通变量。建议用本地 `gh secret set` 的标准输入传递内容，避免写到命令历史。限制可写仓库的人员，签名后移除临时 Secrets。禁止在不受信任的分支运行签名。
+1. 确认仓库允许 GitHub 托管的 macOS 作业。当前仓库是公开仓库，签名包只能交付给有写权限的人。
+2. 仅在确认允许在 GitHub 处理签名资料后，在[仓库 Actions Secrets](https://github.com/Darkspace-As/JavArchive/settings/secrets/actions) 配置下表。不要用普通变量。建议用本地 `gh secret set` 的标准输入传递内容，避免写到命令历史。限制可写仓库的人员，签名后移除临时 Secrets。禁止在不受信任的分支运行签名。
 3. 核对 PR #2 的最新提交，确认工作流与签名脚本可信。在仓库根目录手动运行下方命令。此操作会启动 CI 和 macOS 作业，可能消耗额度。普通 push 和 PR 不会执行签名步骤。
-4. 在对应 Actions run 找到 `JavArchive-signed-提交SHA` 私有附件，保留 3 天。下载并解压外层 ZIP，保留内部 .ipa，核对 sha256.txt 和 environment.txt。已签名 IPA 内含设备描述文件，勿公开。未签名包名称包含 unsigned，不能直接安装。
+4. 在[GitHub Releases](https://github.com/Darkspace-As/JavArchive/releases) 找到同一提交对应的「已签名真机测试包」草稿。使用有仓库写权限的账号登录后下载 .ipa 并核对 sha256.txt 和 environment.txt。保持草稿状态。已签名 IPA 内含设备描述文件，勿公开。未签名包名称包含 unsigned，不能直接安装。
 
 | Secret 名称 | 内容 |
 |---|---|
@@ -38,10 +38,12 @@ gh workflow run ci.yml --ref feat/codex-usable-app -f signed_ipa=true
 ### 其他可选环境
 
 - 自有或受信任的 Mac 已有签名团队时可按[本地归档说明](device-beta.md)直接导出，保留原团队和应用容器。
-- 可选的 Codemagic 配置位于仓库根目录。需先由仓库所有者决定是否授权该服务读取私有代码并处理签名资料。选择目标分支，配置匹配的 Ad Hoc 分发证书和描述文件，再手动启动 `ios-device-ad-hoc`。没有自动上传或发布配置。未经授权不要连接仓库。
+- 可选的 Codemagic 配置位于仓库根目录。需先由仓库所有者决定是否授权该服务访问项目并处理签名资料。选择目标分支，配置匹配的 Ad Hoc 分发证书和描述文件，再手动启动 `ios-device-ad-hoc`。没有自动上传或发布配置。未经授权不要连接仓库。
 
 ## 3. 真机核验
 
 安装到已登记设备后，分别核对启动、搜索、写入和独立备份恢复。在设置中填写个人私网的 HTTPS 根地址，检查连接、登录和刷新。覆盖升级前先保存独立备份，尤其不能直接覆盖签名团队或来源不明的旧 Connect 安装。记录两个设备系统版本、提交和实际结果。对签名工具和 Windows 安装环境另行验收。
+
+公开仓库的签名作业使用独立权限，签名材料只在手动签名步骤读取。签名产物不上传到 Actions 的普通附件区。无权写入仓库的账号无法获取签名草稿。关于设备标识和草稿权限，参阅 [Apple TN3125](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles) 和 [GitHub Releases 文档](https://docs.github.com/en/rest/releases/releases)。
 
 参考 [Apple 设备分发](https://developer.apple.com/documentation/xcode/distributing-apps-to-your-development-devices)、[Apple Ad Hoc 描述文件](https://developer.apple.com/help/account/provisioning-profiles/create-an-ad-hoc-provisioning-profile/)、[GitHub macOS 签名](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications) 和 [Codemagic 签名配置](https://docs.codemagic.io/yaml-code-signing/signing-ios/)。

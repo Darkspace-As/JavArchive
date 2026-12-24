@@ -45,17 +45,17 @@ final class JournalModel: ObservableObject {
     @Published private(set) var hasNext = false
     @Published private(set) var ready = false
     @Published private(set) var failure = false
-    @Published private(set) var items: [LibraryItem] = []
+    @Published private(set) var items: [PrivateJournalCore.LibraryItem] = []
 
     private(set) var databaseURL: URL?
 
-    func complete(_ row: LibraryItem) throws -> LibraryItem {
+    func complete(_ row: PrivateJournalCore.LibraryItem) throws -> PrivateJournalCore.LibraryItem {
         if row.deferredCover != true { return row }
         guard let full = try store?.work(id: row.id) else { throw JournalError.database }
         return full
     }
 
-    func save(_ item: LibraryItem) throws {
+    func save(_ item: PrivateJournalCore.LibraryItem) throws {
         guard let store else { throw JournalError.database }
         try store.save(item)
         var index = item

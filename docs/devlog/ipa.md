@@ -14,3 +14,11 @@
 推送 d048888 后，Linux 运行器恢复分配，两个 ARM Mac 作业仍在等待。Windows 无需购买 Mac 即可在云端编译。后续功能分支推送及手动签名使用 macOS 26 Intel 主机，真机仍指定 iPhoneOS arm64。PR 保留 Apple Silicon 模拟器检查。手动签名任务独立保留。
 
 后端 72 项、前端、浏览器和私网 HTTPS 作业分别通过对应检查。云端运维测试在默认 umask 下暴露了私有文件初始权限问题，已改为创建时指定 0600，并验证已有不安全权限仍会被拒绝。修正后在 umask 0022 下运维 57 项、0077 下节点 6 项通过。审计报告仍有 Pillow GHSA-rr9w-vmjp-9cg9，保留发行阻塞。
+
+## 公开仓库后的真机编译
+
+[83b7d86 的 Apple 作业](https://github.com/Darkspace-As/JavArchive/actions/runs/51595979938/job/159472672356) 分配到 macOS 26 Intel，Xcode 26.6 (17F113)，iPhoneOS 26.5。首次 Release 编译退出 65。为消除 DeveloperToolsSupport 同名声明的歧义，显式指定 PrivateJournalCore.LibraryItem。日记与作品编辑器在 catch 中写入 self.error，避免给隐式错误常量赋值。
+
+固定 XcodeGen 2.49.1 并校验下载摘要，保留失败编译日志。公开作业仅提供无签名包。手动签名作业单独运行，仅上传到有写权限的成员可见的发布草稿，避免公开设备标识。签名、安装与升级需要分别验收。
+
+首轮 Mac 核心测试 13 项通过、3 项按配置跳过，模拟器编译也报告类型歧义。修复后本地通过 Swift 语法检查、Bash 语法检查、actionlint、发行静态检查与 57 项运维回归。Apple 复验与附件按提交记录在 [PR #2](https://github.com/Darkspace-As/JavArchive/pull/2)。

@@ -23,7 +23,8 @@ xcodebuild -project JavArchiveJournal.xcodeproj -scheme JavArchiveJournal \
     -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
     -derivedDataPath "$work/DerivedData" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-    ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build 2>&1 | tee "$output/build.log"
+    ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build 2>&1 | tee "$output/build.log" | \
+    awk '/: (error|warning):|^error:|^\*\* BUILD|^The following build commands failed/'
 app="$work/DerivedData/Build/Products/Release-iphoneos/JavArchiveJournal.app"
 test -x "$app/JavArchiveJournal"
 mkdir "$work/Payload"

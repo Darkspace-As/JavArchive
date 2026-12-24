@@ -101,7 +101,7 @@ struct Poster: View {
 /// A visible cell owns its thumbnail. The shared index never retains the cover bytes.
 private struct LocalPoster: View {
     @ObservedObject var model: JournalModel
-    let item: LibraryItem
+    let item: PrivateJournalCore.LibraryItem
     @State private var cover: Data?
     @AppStorage("hideCovers") private var hidden = false
 
@@ -126,7 +126,7 @@ struct LibraryHome: View {
     @State private var list: String?
     @State private var adding = false
 
-    private var results: [LibraryItem] {
+    private var results: [PrivateJournalCore.LibraryItem] {
         let rows = model.items.filter { item in
             item.matches(query) && (list.map { item.lists.contains($0) } ?? true)
         }
@@ -213,7 +213,7 @@ struct LibraryHome: View {
                     .disabled(!model.ready || model.failure)
             }
             .sheet(isPresented: $adding) {
-                LocalEditor(model: model, item: LibraryItem(code: "", title: "")).modifier(PrivacyScreen())
+                LocalEditor(model: model, item: PrivateJournalCore.LibraryItem(code: "", title: "")).modifier(PrivacyScreen())
             }
         }
     }
@@ -235,7 +235,7 @@ struct LibraryHome: View {
 struct LocalDetail: View {
     @ObservedObject var model: JournalModel
     let id: UUID
-    @State private var editing: LibraryItem?
+    @State private var editing: PrivateJournalCore.LibraryItem?
     @State private var failure = false
 
     var body: some View {
@@ -305,7 +305,7 @@ struct LocalDetail: View {
         }
     }
 
-    private func persist(_ value: LibraryItem) {
+    private func persist(_ value: PrivateJournalCore.LibraryItem) {
         var copy = value
         copy.modified = Date()
         do { try model.save(copy); failure = false } catch { failure = true }
@@ -332,7 +332,7 @@ struct RatingPicker: View {
 
 struct LocalEditor: View {
     @ObservedObject var model: JournalModel
-    @State var item: LibraryItem
+    @State var item: PrivateJournalCore.LibraryItem
     @Environment(\.dismiss) private var dismiss
     @State private var photo: PhotosPickerItem?
     @State private var day = Date()
@@ -409,7 +409,7 @@ struct LocalEditor: View {
         item.lists = item.lists.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         item.modified = Date()
         do { try model.save(item); dismiss() }
-        catch JournalError.conflict { error = "该编号已存在，请编辑已有作品。" }
-        catch { error = "请检查标题、编号、日期、笔记及清单是否重复。" }
+        catch JournalError.conflict { self.error = "该编号已存在，请编辑已有作品。" }
+        catch { self.error = "请检查标题、编号、日期、笔记及清单是否重复。" }
     }
 }
