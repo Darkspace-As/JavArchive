@@ -33,7 +33,7 @@ function Login({onLogin,locale,setLocale}: {onLogin:(user:Identity)=>void;locale
   return <div className="login"><form className="panel form" onSubmit={async e=>{e.preventDefault();setBusy(true);setError('')
     try{onLogin(await api<Identity>('/auth/login','POST',{username,password}))}
     catch(e){setError(errorText(e))}finally{setPassword('');setBusy(false)}}}>
-    <div className="brand">JavArchive</div><label>{t("界面语言")}<select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select></label><h1>{t('登录你的资料空间')}</h1><p>{t('私有 · 自托管 · 资料管理')}</p>
+    <div className="brand">JavArchive</div><label>{t("界面语言")}<select aria-label={t('界面语言')} value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select></label><h1>{t('登录你的资料空间')}</h1><p>{t('私有 · 自托管 · 资料管理')}</p>
     <label>{t('管理员账号')}<input autoComplete="username" required value={username} onChange={e=>setName(e.target.value)}/></label>
     <label>{t('密码')}<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
     <button className="primary" disabled={busy}>{t(busy?'登录中…':'登录')}</button>{error&&<p className="error" role="alert">{error}</p>}
@@ -66,7 +66,7 @@ function Settings({theme,change,locale,setLocale,autoLock,setAutoLock,lock}:{
   const t=useT(),health=useData<{version:string;database:string}>('/health')
   return <Page title="系统设置" caption="本机工作区偏好"><div className="panel form">
     <label>{t('显示主题')}<select value={theme} onChange={e=>change(e.target.value)}><option value="system">{t('跟随系统')}</option><option value="light">{t('浅色')}</option><option value="dark">{t('深色')}</option></select></label>
-    <label>{t('界面语言')}<select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select></label>
+    <label>{t('界面语言')}<select aria-label={t('界面语言')} value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select></label>
     <small>{t('语言覆盖主要业务页面；部分动态提示和来源内容保留原文。')}</small>
     <State loading={health.loading} error={health.error}><p>{t('后端版本')}：{health.data?.version} · {t('数据库')}：{health.data?.database}</p></State>
     <p>{t('当前为单管理员、本机部署版本；授权在线来源须由服务器登记并验收。')}</p></div>

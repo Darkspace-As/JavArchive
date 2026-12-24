@@ -128,7 +128,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install playwright==1.56.0
+      - run: pip install playwright==1.66.1
       - run: python -m playwright install --with-deps chromium firefox webkit
       - run: docker compose up --build -d --wait --wait-timeout 180
       - run: python scripts/ci/browser_smoke.py
@@ -192,6 +192,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: bash verify-apple.sh
+      - run: bash test-simulators.sh
 
   candidate-artifact:
     needs: [backend, frontend, integration, private-https, browser, dependency-audit, apple]

@@ -177,7 +177,7 @@ struct LibraryHome: View {
                                 NavigationLink(value: item.id) {
                                     Poster(title: item.title, code: item.code, cover: item.cover,
                                            favorite: item.favorite, rating: item.rating)
-                                }.buttonStyle(.plain)
+                                }.buttonStyle(.plain).accessibilityIdentifier("library.card." + item.code)
                             }
                         }
                     }
@@ -189,6 +189,7 @@ struct LibraryHome: View {
             .toolbar {
                 NavigationLink { AccountView() } label: { Label("账号与来源", systemImage: "person.crop.circle") }
                 Button { adding = true } label: { Label("新增作品", systemImage: "plus") }
+                    .accessibilityIdentifier("library.add")
                     .disabled(!model.ready || model.failure)
             }
             .sheet(isPresented: $adding) {
@@ -273,7 +274,7 @@ struct LocalDetail: View {
                 }.padding().frame(maxWidth: 680)
             }
             .navigationTitle(item.code).navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("编辑") { editing = true } }
+            .toolbar { Button("编辑") { editing = true }.accessibilityIdentifier("work.edit") }
             .sheet(isPresented: $editing) { LocalEditor(model: model, item: item).modifier(PrivacyScreen()) }
         }
     }
@@ -317,7 +318,8 @@ struct LocalEditor: View {
             Form {
                 Section("作品") {
                     TextField("编号（必填）", text: $item.code).autocorrectionDisabled()
-                    TextField("标题（必填）", text: $item.title)
+                        .textInputAutocapitalization(.never).accessibilityIdentifier("work.code")
+                    TextField("标题（必填）", text: $item.title).accessibilityIdentifier("work.title")
                     TextField("发行日期 YYYY-MM-DD", text: $item.release)
                     TextField("演员", text: $item.people)
                     TextField("片商", text: $item.studio)
@@ -342,7 +344,7 @@ struct LocalEditor: View {
             .navigationTitle("编辑作品")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("保存", action: save).disabled(loading) }
+                ToolbarItem(placement: .confirmationAction) { Button("保存", action: save).disabled(loading).accessibilityIdentifier("work.save") }
             }
             .task(id: photo) {
                 guard let photo else { return }

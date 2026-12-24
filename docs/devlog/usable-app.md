@@ -23,3 +23,9 @@ WSL Ubuntu 24.04，PG 16.16。FastAPI TestClient 通过真实管理员会话、�
 0.2 原生候选。沿用本机 SQLite，新增照片选择器缩略图、封面网格、足迹、收藏、个人评分榜、清单和关联资料。服务器使用独立临时会话，支持作品与筛选、私有封面、个人记录 revision、观看 UUID、清单成员、TVmaze 预览、提交和任务。无自动全量上传或离线写入队列。系统 TabView、iPad 侧栏适配、iOS 26 玻璃效果有旧版回退。
 
 WSL Swift 6.1.2 核心 10 项通过，包含临时证书信任隔离于测试进程的 HTTPS 集成。真实 Uvicorn + PostgreSQL 16.16、Worker，拒绝未授权账号、管理员登录、会话隔离、过期 revision 冲突、重复观看写入、个人筛选、实际 TVmaze 搜索并提交已有作品、轮询至跳过、退出通过。SwiftUI 文件 swiftc -parse 成功，未进行 Apple 类型检查与 UI 运行。Python 3.12 后端 72、运维 43 通过。原有 ./scripts/ci/browser_smoke.py 在 Windows 发现 Vite Host 重写引发 403、语言控件精确标签缺失及 worker 网络模拟不一致，已修复。
+
+## 浏览器与 Apple 验收入口
+
+Vite 开发及预览代理保留请求 Host，语言选择器提供可访问名称。测试用本机转发器统一断开页面与 Service Worker 对源站的访问，单独验证浏览器离线，保留缓存和注销断言。每轮使用独立测试编号，不删除旧数据。旧 Playwright 1.56 的 Firefox 在 Windows 出现并行配置错误，更新至 1.66.1，三款浏览器同一轮完整通过。覆盖登录、搜索、个人笔记、语言切换、五种屏宽、隐私锁、注销失败、退出与离线缓存。环境为 Windows + PostgreSQL + Uvicorn + Vite preview。Web 11 项、构建、release_check 和 docker compose config --quiet 通过，未跑容器端到端。
+
+新增 XCUITest 与临时 iPhone、iPad 运行脚本，接入 Apple CI。SwiftUI 与测试文件语法、Bash 语法、两份 YAML 解析通过。无 Apple SDK，尚未执行 xcodebuild。

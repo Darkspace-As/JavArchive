@@ -59,3 +59,5 @@ RC.9 实测 p95 精确6.47、子串200.52、全文870.74、模糊1492.64、日�
 TVmaze 实网查询、预览、保存、再次更新、重复任务和隔离恢复已验证，详见[来源清单](../plugins/sources-live.md)。JavDB、Apple 和审计仍阻塞。
 
 Swift 核心 10 项含真实 HTTPS 和 Worker 测试通过。未跑 Apple SDK、模拟器或设备。服务器模式不提供持久离线写入队列。
+
+三浏览器在独立本地服务上完整通过。Apple 作业增加 iPhone、iPad 新增、编辑、重启和搜索用例，尚未运行。Compose 配置通过，Docker 整套启动仍待验证。

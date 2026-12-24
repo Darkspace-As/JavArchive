@@ -9,10 +9,11 @@
 ```sh
 brew install xcodegen
 bash verify-apple.sh
+bash test-simulators.sh
 open JavArchiveJournal.xcodeproj
 ```
 
-脚本会执行核心单元测试、生成工程、无签名构建模拟器目标。在 Xcode 选 JavArchiveJournal、选择 iPhone 或 iPad 模拟器并运行。真机需选择自己的开发团队、可用 Bundle ID 与签名配置，设备需信任开发者并开启开发者模式。改变 ID 会建立新的数据容器，先导出备份。未生成 IPA、未发布 TestFlight。Apple 作业仍需实际运行。
+第一个脚本执行核心单元测试、生成工程、无签名构建模拟器目标。第二个脚本临时创建 iPhone 和 iPad 模拟器，运行新增、编辑、重启和搜索测试，只删除本次创建的测试设备。在 Xcode 选 JavArchiveJournal、选择 iPhone 或 iPad 模拟器并运行。真机需选择自己的开发团队、可用 Bundle ID 与签名配置，设备需信任开发者并开启开发者模式。改变 ID 会建立新的数据容器，先导出备份。未生成 IPA、未发布 TestFlight。Apple 作业仍需实际运行。
 
 Linux 可以在安装 libsqlite3-dev 和 Swift 5.9+ 后执行 swift test --jobs 2 和 swiftc -parse App/*.swift。只覆盖核心及语法。默认跳过需要真实 HTTPS 的测试。
 
