@@ -2,10 +2,10 @@ import Foundation
 import CSQLite
 
 public enum JournalError: Error, Equatable {
-    case invalidEntry, database, unsupportedSchema, corruptEntry
+    case invalidEntry, database, unsupportedSchema, corruptEntry, invalidBackup, conflict
 }
 
-public struct JournalEntry: Identifiable, Equatable, Sendable {
+public struct JournalEntry: Identifiable, Equatable, Sendable, Encodable {
     public let id: UUID
     public let title: String
     public let date: String
@@ -20,7 +20,7 @@ public struct JournalEntry: Identifiable, Equatable, Sendable {
         self.id = id; self.title = cleanTitle; self.date = date; self.rating = rating; self.note = note
     }
 
-    private static func validDate(_ text: String) -> Bool {
+    static func validDate(_ text: String) -> Bool {
         let bytes = Array(text.utf8)
         guard bytes.count == 10, bytes[4] == 45, bytes[7] == 45,
               bytes.enumerated().allSatisfy({ $0.offset == 4 || $0.offset == 7 || (48...57).contains($0.element) })
@@ -56,11 +56,11 @@ public final class JournalStore {
 
     deinit { sqlite3_close(db) }
 
-    private func exec(_ sql: String) throws {
+    func exec(_ sql: String) throws {
         guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw JournalError.database }
     }
 
-    private func statement<T>(_ sql: String, _ action: (OpaquePointer) throws -> T) throws -> T {
+    func statement<T>(_ sql: String, _ action: (OpaquePointer) throws -> T) throws -> T {
         var pointer: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &pointer, nil) == SQLITE_OK, let pointer else {
             if let pointer { sqlite3_finalize(pointer) }
@@ -79,10 +79,20 @@ public final class JournalStore {
             }
             switch version {
             case 0:
+                try statement("SELECT 1 FROM sqlite_master WHERE type='table' LIMIT 1") {
+                    guard sqlite3_step($0) == SQLITE_DONE else { throw JournalError.unsupportedSchema }
+                }
                 try exec("CREATE TABLE journal(id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, day TEXT NOT NULL, rating INTEGER CHECK(rating BETWEEN 1 AND 10), note TEXT NOT NULL)")
                 try exec("CREATE INDEX journal_day ON journal(day DESC, id)")
-                try exec("PRAGMA user_version=1")
+                fallthrough
             case 1:
+                try exec("CREATE TABLE library(id TEXT PRIMARY KEY NOT NULL, identity TEXT UNIQUE NOT NULL, payload TEXT NOT NULL)")
+                try exec("PRAGMA user_version=2")
+                fallthrough
+            case 2:
+                try statement("SELECT id,identity,payload FROM library LIMIT 0") {
+                    guard sqlite3_step($0) == SQLITE_DONE else { throw JournalError.database }
+                }
                 try statement("SELECT id,title,day,rating,note FROM journal LIMIT 0") { stmt in
                     guard sqlite3_step(stmt) == SQLITE_DONE else { throw JournalError.database }
                 }
@@ -95,7 +105,7 @@ public final class JournalStore {
         }
     }
 
-    private func bind(_ value: String, to stmt: OpaquePointer, at index: Int32) throws {
+    func bind(_ value: String, to stmt: OpaquePointer, at index: Int32) throws {
         let status = value.withCString { sqlite3_bind_text(stmt, index, $0, -1, Self.transient) }
         guard status == SQLITE_OK else { throw JournalError.database }
     }

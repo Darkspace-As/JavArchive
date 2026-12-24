@@ -8,3 +8,8 @@
 - Windows 11 无 Apple SDK。Python 3.13 安装、pip check、ruff、release_check 通过。Windows 后端 54 过 16 失败，运维 35 过 8 失败，涉及 POSIX 子进程、Unix socket 与文件权限。WSL Ubuntu 24.04 的 Python 3.12 全量后端 70、运维 43 通过。Swift 6.1.2 Linux 原有 6 项通过。
 - Node 24 安装及 npm ci、11 项测试、生产构建通过，npm 审计 0。Docker Desktop 未就绪，独立 PostgreSQL 16.10、Uvicorn、Vite 代理启动，首页及健康检查 200，未知账号 401，管理员登录和读库 200，注销 204，随后 /me 401。
 - 在新库升至 0013 后写入合成作品、编号、收藏、8 分、笔记。升至 0014 并再次 upgrade head，核对作品、收藏、评分、笔记。pg_dump -Fc 后 pg_restore --exit-on-error 到独立新库，再查一致。Compose 的升级脚本也增加个人记录断言。生产数据未操作。未验收 Docker、签名或实机。
+
+## 本机存储和审计
+
+Swift 7 项通过。模拟 v1 库迁到 v2，导出 102 条日记和 1 部作品，隔离文件预览、确认、重开、查询、重复导入及后段冲突整批回滚通过。文件选择器尚需 iOS 交互实测。
+WSL 包含开发依赖的 pip-audit 提示 pytest、Pillow。升级 pytest 9.0.3 后 70+43 通过，复扫仍有 Pillow 13.0.0 GHSA-rr9w-vmjp-9cg9，报告无修复版本，未忽略，阻止发行。
