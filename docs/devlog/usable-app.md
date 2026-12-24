@@ -13,3 +13,7 @@
 
 Swift 7 项通过。模拟 v1 库迁到 v2，导出 102 条日记和 1 部作品，隔离文件预览、确认、重开、查询、重复导入及后段冲突整批回滚通过。文件选择器尚需 iOS 交互实测。
 WSL 包含开发依赖的 pip-audit 提示 pytest、Pillow。升级 pytest 9.0.3 后 70+43 通过，复扫仍有 Pillow 13.0.0 GHSA-rr9w-vmjp-9cg9，报告无修复版本，未忽略，阻止发行。
+
+## TVmaze 资料接入
+
+WSL Ubuntu 24.04，PG 16.16。FastAPI TestClient 通过真实管理员会话、插件子进程、外部 HTTPS、实际任务 claim 和 execute_claim，对 [TVmaze 768](https://www.tvmaze.com/shows/768) 预览 10 选 1，首轮新增，第二轮勾选说明并补全，第三轮跳过。原 UUID、个人记录、观看记录保留，退出后 401。pg_dump 恢复到另一独立库，核对 157 字符简介、收藏、评分 8、测试笔记、观看次数 1。未宣称上游恰好发生内容变动。另跑模拟和回归，后端 71、运维 43、Web 11 通过，ruff、TS/Vite 成功。JavDB 暂无服务授权。Apple 检查 159402438863 为计费阻塞，零步骤。

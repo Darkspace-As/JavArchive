@@ -186,3 +186,48 @@ def test_authorized_source_two_pages(client, monkeypatch):
         assert row["status"] == "pending"
         assert tasks.utc(row["available_at"]) >= tasks.utc() + timedelta(seconds=290)
     assert c.get(path).json()["sync_cursor"] == "2"
+
+
+def test_tvmaze_preview_only_search_and_selected_id(client, monkeypatch):
+    from app.sources import tvmaze as tv
+
+    c, engine = client
+    key = tv.TVMAZE
+    path = "/api/v1/plugins/" + key
+    body = dict(name="TVmaze", plugin_id=key, config={}, mode="lookup", enabled=True,
+                authorized=True, authorization_note="Fixture", min_interval_seconds=15,
+                fields=["source_reference", "description"])
+    assert c.put(path + "/config", json={"enabled": True}).status_code == 200
+    assert c.post(path + "/run", json={"mode": "preview"}).status_code == 409
+    assert c.post(ROOT, json={**body, "fields": []}).status_code == 422
+    result = c.post(ROOT, json=body)
+    assert result.status_code == 201
+    uid = result.json()["id"]
+    assert c.post(ROOT, json=body).status_code == 409
+    show = {"id": 12, "name": "Sample", "summary": "<b>Test</b> &amp; more"}
+    requests = []
+
+    def fetch(url):
+        requests.append(url)
+        return [{"show": show}] if url.startswith("/search") else show
+
+    def execute(plugin_id, config, payload):
+        assert plugin_id == key
+        return tv.TVMaze().run(tv.Config(**config), ProviderRequest(**payload))
+
+    monkeypatch.setattr(tv, "fetch", fetch)
+    monkeypatch.setattr("app.plugins.service.execute", execute)
+    preview = ROOT + "/" + uid + "/preview"
+    data = c.post(preview, json={"identifier": "A & B"}).json()
+    assert data["works"][0]["description"] == "Test & more"
+    assert requests == ["/search/shows?q=A+%26+B"]
+    assert c.post(preview, json={"identifier": "12"}).status_code == 429
+    assert c.get("/api/v1/stats").json()["works"] == 0
+    task = "/api/v1/tasks"
+    assert c.post(task, json={"source_id": uid, "identifier": "Sample"}).status_code == 422
+    assert c.post(task, json={"source_id": uid, "identifier": "12"}).status_code == 202
+    with pytest.raises(ValueError):
+        execute(key, {}, {"mode": "lookup", "identifier": "13"})
+    assert requests[-1] == "/shows/13"
+    monkeypatch.setattr(tv, "fetch", lambda url: None)
+    assert execute(key, {}, {"mode": "lookup", "identifier": "12"}).works == []

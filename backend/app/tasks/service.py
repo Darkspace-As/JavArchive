@@ -1,7 +1,7 @@
 """Persistent queue for approved metadata providers.
 
 Row locks protect claims and source configuration on PostgreSQL. Catalog inserts
-and task completion commit in one transaction. Only built-in approved JSON feed supports network.
+and task completion commit in one transaction. Online providers are explicitly allowlisted.
 """
 import hashlib
 import json
@@ -22,7 +22,8 @@ from app.catalog.tables import source_profiles, plugin_configs, task_events
 from app.plugins import service as plugins
 from app.sources import service as sources
 from app.sources.cursor import current, identity
-from app.sources import http_feed
+from app.sources import http_feed, tvmaze
+from app.plugins.registry import ONLINE
 
 LEASE_SECONDS = 60
 MAX_ATTEMPTS = 3
@@ -52,6 +53,8 @@ def profile_hash(row):
 def validate(db, row, identifier, *, lock_plugin=False):
     if not row["enabled"] or not row["authorized"] or not row["authorization_note"].strip():
         raise HTTPException(409, "Enable and authorize source first")
+    if row["plugin_id"] == tvmaze.TVMAZE and not tvmaze.SHOW_ID.fullmatch(identifier or ""):
+        raise HTTPException(422, "Select one TVmaze numeric ID from preview")
     plugin = plugins.lookup(row["plugin_id"])
     query = sa.select(plugin_configs.c.enabled).where(
         plugin_configs.c.plugin_id == row["plugin_id"])
@@ -217,7 +220,7 @@ def execute_claim(db, task_id, token):
                                 timedelta(seconds=row["min_interval_seconds"]))
         if row["last_status"] == "running" and row["last_preview_at"]:
             next_time = max(next_time, utc(row["last_preview_at"])+timedelta(seconds=30))
-        if row["plugin_id"] == http_feed.FEED_ID:
+        if row["plugin_id"] in ONLINE:
             recent = db.scalar(sa.select(sa.func.max(tasks.c.last_attempt_at)).where(
                 tasks.c.source_id == row["id"]))
             if recent:
@@ -266,7 +269,7 @@ def execute_claim(db, task_id, token):
              else "Source or provider unavailable")
     except CalledProcessError as exc:
         transient = (exc.returncode in (http_feed.TRANSIENT_EXIT, http_feed.RATE_LIMIT_EXIT)
-                     and row["plugin_id"] == http_feed.FEED_ID)
+                     and row["plugin_id"] in ONLINE)
         if transient and exc.returncode == http_feed.RATE_LIMIT_EXIT:
             minimum_delay = max(minimum_delay, 300)
         fail(db, task_id, token, "feed_temporary" if transient else "plugin_exit",
