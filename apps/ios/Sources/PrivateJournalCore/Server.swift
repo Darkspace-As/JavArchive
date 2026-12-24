@@ -4,7 +4,7 @@ import FoundationNetworking
 #endif
 
 public enum ServerError: Error, Equatable, LocalizedError {
-    case address, expired, forbidden, conflict, limited, offline, network, invalid, missing, rejected
+    case address, expired, forbidden, conflict, limited, offline, network, certificate, unavailable, invalid, missing, rejected
     public var errorDescription: String? {
         switch self {
         case .address: return "请填写可信的 HTTPS 服务器地址，不能含路径、账号或查询参数。"
@@ -13,7 +13,9 @@ public enum ServerError: Error, Equatable, LocalizedError {
         case .conflict: return "记录已变更或已有任务，请刷新后核对。"
         case .limited: return "请求过于频繁，请等待来源间隔后重试。"
         case .offline: return "当前离线，请联网后重试。"
-        case .network: return "暂时无法连接服务。请检查网络和证书后重试。"
+        case .network: return "无法连接服务。请检查私网、域名、端口和证书。"
+        case .certificate: return "无法验证 HTTPS 证书。请检查域名、有效期和设备信任。"
+        case .unavailable: return "服务未就绪，请检查 API 与数据库。"
         case .invalid: return "服务器返回格式不兼容。"
         case .missing: return "找不到资源，请检查配置。"
         case .rejected: return "请求未被接受，请核对输入和来源配置。"
@@ -69,7 +71,8 @@ public actor ArchiveAPI {
 
     private func send(_ path: String, _ method: String, _ query: [String: String], _ body: Data?,
                       login: Bool = false) async throws -> Data {
-        guard !closed, login || cookie != nil else { throw ServerError.expired }
+        let probe = method == "GET" && path == "health"
+        guard !closed, login || probe || cookie != nil else { throw ServerError.expired }
         guard !path.contains(".."), !path.contains("%"), !path.contains("\\"),
               var url = URLComponents(url: origin, resolvingAgainstBaseURL: false) else { throw ServerError.address }
         url.path = "/api/v1/" + path
@@ -79,12 +82,13 @@ public actor ArchiveAPI {
         request.httpMethod = method
         request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        if let cookie { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
+        if !probe, let cookie { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
         do {
             let (data, raw) = try await session.data(for: request)
             try Task.checkCancellation()
             guard !closed, let response = raw as? HTTPURLResponse else { throw ServerError.expired }
-            if response.statusCode == 401 { cookie = nil }
+            if probe && response.statusCode == 503 { throw ServerError.unavailable }
+            if response.statusCode == 401 && !probe { cookie = nil }
             try Self.status(response.statusCode)
             if login {
                 guard let header = response.value(forHTTPHeaderField: "Set-Cookie"),
@@ -96,8 +100,27 @@ public actor ArchiveAPI {
             return data
         } catch let error as URLError {
             if error.code == .cancelled { throw CancellationError() }
-            throw error.code == .notConnectedToInternet ? ServerError.offline : ServerError.network
+            switch error.code {
+            case .notConnectedToInternet: throw ServerError.offline
+            case .serverCertificateHasBadDate, .serverCertificateUntrusted, .serverCertificateHasUnknownRoot,
+                 .serverCertificateNotYetValid, .clientCertificateRejected, .clientCertificateRequired:
+                throw ServerError.certificate
+            default: throw ServerError.network
+            }
         }
+    }
+
+    public func checkGateway() async throws -> String {
+        struct Health: Decodable, Sendable {
+            let status, database, version: String
+        }
+        let health = try await request(Health.self, "health")
+        guard health.status == "ok", health.database == "connected" else { throw ServerError.unavailable }
+        return health.version
+    }
+
+    public func serviceStatus() async throws -> GatewayStatus {
+        try await request(GatewayStatus.self, "system/status")
     }
 
     public func login(username: String, password: String) async throws -> String {
@@ -127,6 +150,16 @@ public actor ArchiveAPI {
     }
 }
 
+public struct GatewayStatus: Decodable, Sendable {
+    public struct Service: Decodable, Sendable {
+        public let status: String
+        public let age_seconds: Double?
+    }
+    public let services: [String: Service]
+    public let secure_cookie: Bool
+    public let database: String
+}
+
 public struct CatalogWork: Decodable, Identifiable, Sendable {
     public let id: UUID
     public let namespace, identifier, title, updated_at: String
@@ -143,6 +176,19 @@ public struct PersonalRecord: Codable, Equatable, Sendable {
     public var watch_status: String
     public var personal_tags: [String]
     public let revision: UUID?
+}
+
+public enum PersonalRefresh: Equatable, Sendable {
+    case useServer, keepDraft, conflict
+
+    public static func decide(base: PersonalRecord?, draft: PersonalRecord?, server: PersonalRecord) -> Self {
+        guard let draft, draft != base else { return .useServer }
+        // A response may have been lost after the server committed the change.
+        if draft.favorite == server.favorite && draft.rating == server.rating &&
+            draft.note == server.note && draft.watch_status == server.watch_status &&
+            draft.personal_tags == server.personal_tags { return .useServer }
+        return draft.revision == server.revision ? .keepDraft : .conflict
+    }
 }
 
 public struct RemoteSource: Decodable, Identifiable, Sendable {

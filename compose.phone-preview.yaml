@@ -1,0 +1,10 @@
+# Private reverse proxy (e.g. Tailscale Serve) on the SAME host only.
+# This profile does not provision TLS or a private network.
+services:
+  web:
+    ports: !override
+      - "127.0.0.1:18088:8080"
+  api:
+    environment:
+      APP_SECURE_COOKIE: "true"
+      APP_PRIVATE_HOSTS: "${PHONE_PREVIEW_HOST:?Set the private HTTPS DNS hostname without port}"

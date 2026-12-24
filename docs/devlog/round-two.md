@@ -13,3 +13,15 @@ Python 3.12 测试 72 项、运维 43 项、ruff 和 release_check 通过。pip-
 ## 原生 0.3 本机存储
 
 引入 Swift Crypto 3.15.1，提交 SwiftPM 解析记录。SQLite v3 将封面与索引分离，避免保存时整库重读。新备份按记录加密、后台导入预览和确认，兼容原 JSON。200 × 200000 字节样本从导出失败到成功恢复，进程峰值 205024 → 41832 KiB。[四组数据及限制](../development/local-capacity.md)。Release 默认 12 通过、3 个条件测试跳过，条件测试分别在显式环境跑过。SwiftUI 只做语法解析。
+
+## 连接诊断与来源边界
+
+新增不带 Cookie 或登录信息的 HTTPS 健康检查，登录后显示服务心跳。详情刷新识别尚未提交的草稿、丢失响应后已保存的内容和他端修订，网络失败时仅保留当前会话同一查询页。未引入跨启动缓存。16 个 Swift Release 用例中 14 个含容量直接通过，另两个分别在真实网关与不受信任证书、断网环境中通过。仍需 Apple 运行。
+
+复核 JavDB 网站条款、隐私说明和同账号仓库，分开列明资料交付及第三方登录的缺项，未索取或存储站点凭据。当前 Windows 网络配置为公共网络，未开放端口或改变信任库。在私有草稿保存已运行的 Web dist 和两份日志，未生成正式 tag。见[验收表](../development/current-acceptance.md)。
+
+## 手机预览入口
+
+用户暂时没有 Apple 签名环境、手机私网或确定的 JavDB 授权。新增 compose.phone-preview.yaml 与 scripts/phone_preview.py。使用第二个独立测试项目实跑回环后端验证，Windows Docker CLI 29.5.3 和 Linux Compose 2.40.3 两边的 config 通过。新增端口约束、凭据保留和私网设备名测试，运维 46 项通过。未安装 Tailscale，check 在 Windows 引擎不可用时停止。未开放公网或局域网端口，未在手机登录。
+
+Docker Desktop 报错指向旧 dockerInference 套接字。暂存运行目录后第二处 engine.sock 同样不可访问，系统拒绝改名。原运行目录已恢复，未改权限、镜像或用户配置。两套 WSL 隔离 Docker 测试栈均停止，数据卷保留。

@@ -2,7 +2,7 @@
 
 ## 统一应用分支（优先于下方历史记录）
 
-[本轮验证](../devlog/usable-app.md) 已覆盖独立 PostgreSQL 迁移恢复、Web 构建和本地认证。Actions 受账户计费限制，Apple 构建待跑，禁止稳定发布。
+[第二轮当前验收](current-acceptance.md) 已覆盖独立 PostgreSQL 迁移恢复、Web 构建和本地认证。Actions 受账户计费限制，Apple 构建待跑，禁止稳定发布。
 
 ## RC.9 历史基线
 

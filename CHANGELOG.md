@@ -2,6 +2,7 @@
 
 ## Unreleased — unified archive integration
 
+- 原生增加连接预检、服务心跳、详情刷新及草稿冲突保护。另提供可选私网 Web 预览入口。
 - 原生 0.3 增加设备归档脚本、证据收集、SQLite v3 封面按需加载、分帧加密备份和旧 JSON 导入。保留 Bundle ID。
 - Docker 私有 HTTPS 环境增加真实 Worker、客户端冲突、过期、重启与恢复验证。
 

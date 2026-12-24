@@ -25,3 +25,16 @@ Swift untrusted
 Test Case 'ServerTests.testUnavailableTestGateway' passed (0.028 seconds)
 Swift disconnected
 Test Case 'ServerTests.testUnavailableTestGateway' passed (0.105 seconds)
+Gateway check, service status, no trust, disconnected
+sdock3
+Test Case 'ServerTests.testDisposableServer' passed (18.858 seconds)
+untrusted
+Test Case 'ServerTests.testUnavailableTestGateway' passed (0.023 seconds)
+disconnected
+Test Case 'ServerTests.testUnavailableTestGateway' passed (0.004 seconds)
+72 passed, 3 warnings in 24.30s
+43 passed in 1.26s
+Found 1 known vulnerability in 1 package
+Name   Version ID              Fix Versions
+------ ------- --------------- ------------
+pillow 13.0.0  CVE-2026-137940

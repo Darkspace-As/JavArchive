@@ -6,6 +6,21 @@ import FoundationNetworking
 @testable import PrivateJournalCore
 
 final class ServerTests: XCTestCase {
+    func testRefreshPreservesDraftAndRecognizesCommittedChanges() {
+        func row(_ note: String, _ revision: UUID? = nil) -> PersonalRecord {
+            PersonalRecord(favorite: true, rating: 7, note: note, watch_status: "planned",
+                           personal_tags: [], revision: revision)
+        }
+        let old = row("old"), draft = row("new"), remote = row("other", UUID())
+        XCTAssertEqual(PersonalRefresh.decide(base: old, draft: old, server: remote), .useServer)
+        XCTAssertEqual(PersonalRefresh.decide(base: old, draft: draft, server: old), .keepDraft)
+        XCTAssertEqual(PersonalRefresh.decide(base: old, draft: draft, server: remote), .conflict)
+        XCTAssertEqual(PersonalRefresh.decide(base: old, draft: draft, server: row("new", UUID())), .useServer)
+        var changed = draft
+        changed.rating = 6
+        XCTAssertEqual(PersonalRefresh.decide(base: old, draft: changed, server: row("new", UUID())), .conflict)
+    }
+
     func testAddressAndStatus() throws {
         for address in ["http://localhost", "https://x.test/api", "https://u:p@x.test",
                         "https://x.test?secret", "https://x.test/#abc", ""] {
@@ -31,10 +46,14 @@ final class ServerTests: XCTestCase {
         }
         let api = try ArchiveAPI(address: "https://archive.test:56456")
         do {
-            _ = try await api.login(username: "synthetic", password: "invalid")
+            _ = try await api.checkGateway()
             XCTFail("An unavailable gateway answered")
         } catch {
-            XCTAssertTrue((error as? ServerError) == .network || (error as? ServerError) == .offline)
+            let code = try XCTUnwrap(error as? ServerError)
+            XCTAssertTrue([ServerError.network, .certificate, .offline].contains(code))
+            if ProcessInfo.processInfo.environment["JA_FAILURE"] == "disconnected" {
+                XCTAssertNotEqual(code, .certificate)
+            }
         }
     }
 
@@ -47,12 +66,23 @@ final class ServerTests: XCTestCase {
         let compose = env["JAVARCHIVE_COMPOSE_TLS"] == "1"
         let address = compose ? "https://archive.test:56456" : "https://127.0.0.1:56456"
         let api = try ArchiveAPI(address: address)
+        let version = try await api.checkGateway()
+        XCTAssertFalse(version.isEmpty)
+        do { _ = try await api.serviceStatus(); XCTFail("Anonymous status") }
+        catch { XCTAssertEqual(error as? ServerError, .expired) }
         do {
             _ = try await api.login(username: "unauthorized", password: password)
             XCTFail("Unknown account accepted")
         } catch { XCTAssertEqual(error as? ServerError, .expired) }
         let user = try await api.login(username: "admin", password: password)
         XCTAssertEqual(user, "admin")
+        let status = try await api.serviceStatus()
+        XCTAssertTrue(status.secure_cookie)
+        XCTAssertEqual(status.database, "connected")
+        if compose {
+            XCTAssertEqual(status.services["worker"]?.status, "recent")
+            XCTAssertEqual(status.services["scheduler"]?.status, "recent")
+        }
         let works = try await api.works(query: "Planet Earth", page: 0)
         let work = try XCTUnwrap(works.first)
         let other = try ArchiveAPI(address: address)

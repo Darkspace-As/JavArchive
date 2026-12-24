@@ -1,5 +1,7 @@
 # 来源清单与真实验收
 
+[JavDB 资料和账号授权条件](javdb-acceptance.md)
+
 | 入口 | 实现和数据 | 授权与实测 |
 |---|---|---|
 | JSON、CSV | backend/app/catalog/exchange.py、api/catalog.py，作品编号、标题、日期、时长、说明、关联 UUID 和来源 | 管理员导入已有资料，非在线查询 |

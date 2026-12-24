@@ -41,16 +41,53 @@ struct AccountView: View {
     @State private var address = UserDefaults.standard.string(forKey: "archiveServer") ?? ""
     @State private var username = "admin"
     @State private var password = ""
+    @State private var checking = false
+    @State private var report = ""
+    @State private var status: GatewayStatus?
+
+    private func inspect() async {
+        guard !checking else { return }
+        checking = true
+        report = ""
+        status = nil
+        defer { checking = false }
+        do {
+            if let account = connection.current {
+                status = try await account.api.serviceStatus()
+                report = "上次检查 · " + Date().formatted()
+            } else {
+                let api = try ArchiveAPI(address: address)
+                let version = try await api.checkGateway()
+                report = "HTTPS 可达 · 数据库已连接 · " + version
+            }
+        } catch { report = error.localizedDescription }
+    }
+
+    private func heartbeat(_ key: String) -> String {
+        guard let service = status?.services[key], let age = service.age_seconds else { return "暂无心跳" }
+        return (service.status == "recent" ? "正常" : "延迟") + " · " + age.formatted(.number.precision(.fractionLength(0))) + " 秒前"
+    }
+
     var body: some View {
         Form {
             Section("JavArchive 私有服务器") {
                 if let account = connection.current {
                     LabeledContent("当前账号", value: account.username)
                     Text(account.address)
+                    if let status {
+                        LabeledContent("数据库", value: status.database == "connected" ? "已连接" : "未连接")
+                        LabeledContent("安全 Cookie", value: status.secure_cookie ? "已启用" : "未启用")
+                        LabeledContent("任务处理", value: heartbeat("worker"))
+                        LabeledContent("计划任务", value: heartbeat("scheduler"))
+                    }
+                    Button("刷新服务状态") { Task { await inspect() } }
                     Button("退出并返回本机", role: .destructive) { Task { await connection.logout() } }
                 } else {
                     TextField("https://archive.example.org", text: $address).keyboardType(.URL)
                         .autocorrectionDisabled().textInputAutocapitalization(.never)
+                        .onChange(of: address) { _, _ in report = "" }
+                    Button("检查连接（不发送账号密码）") { Task { await inspect() } }
+                        .disabled(address.isEmpty)
                     TextField("账号", text: $username).textContentType(.username)
                         .autocorrectionDisabled().textInputAutocapitalization(.never)
                     SecureField("密码", text: $password).textContentType(.password)
@@ -62,16 +99,19 @@ struct AccountView: View {
                     Text("只填写你管理的 HTTPS 主机。登录后单独使用服务器资料库，本机作品和日记不会上传。关闭应用后需重新登录。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                if connection.busy { ProgressView() }
+                if connection.busy || checking { ProgressView() }
+                if !report.isEmpty { Text(report).font(.footnote) }
                 if !connection.message.isEmpty { Text(connection.message).foregroundStyle(.red) }
-            }.disabled(connection.busy)
+            }.disabled(connection.busy || checking)
             Section("JavDB") {
-                LabeledContent("应用授权", value: "未配置")
+                LabeledContent("资料接口", value: "待确认授权")
+                LabeledContent("第三方账号登录", value: "未接通")
                 Link("在浏览器中打开 JavDB 登录", destination: URL(string: "https://javdb.com/")!)
                 Text("登录、退出请在网站内完成。应用无法读取网站会话，请勿将网站密码填入上方。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }.navigationTitle("账号与来源")
+            .task { if connection.current != nil { await inspect() } }
     }
 }
 

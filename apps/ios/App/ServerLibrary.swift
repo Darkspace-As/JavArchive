@@ -11,6 +11,8 @@ struct ServerLibrary: View {
     @State private var shelf = "recent"
     @State private var page = 0
     @State private var rows: [CatalogWork] = []
+    @State private var loadedParams: [String: String]?
+    @State private var loadedAt: Date?
     @State private var covers: Set<UUID> = []
     @State private var error = ""
     @State private var busy = false
@@ -41,6 +43,9 @@ struct ServerLibrary: View {
                 if busy { ProgressView().frame(maxWidth: .infinity) }
                 if !error.isEmpty {
                     Text(error).foregroundStyle(.secondary)
+                    if !rows.isEmpty, let loadedAt {
+                        Text("当前显示上次读取的结果 · " + loadedAt.formatted()).font(.footnote)
+                    }
                     Button("重试") { refresh = UUID() }
                 } else if rows.isEmpty && !busy {
                     ContentUnavailableView("没有匹配的作品", systemImage: "books.vertical",
@@ -91,9 +96,12 @@ struct ServerLibrary: View {
             params["q"] = submitted
             params["offset"] = String(page * 24)
             params["limit"] = "24"
+            if params != loadedParams { rows = []; covers = []; loadedAt = nil }
             let found = try await api.request([CatalogWork].self, "works", query: params)
             try Task.checkCancellation()
             rows = found
+            loadedParams = params
+            loadedAt = Date()
             covers = []
             if !found.isEmpty {
                 let ids = found.map { $0.id.uuidString }.joined(separator: ",")
@@ -102,7 +110,10 @@ struct ServerLibrary: View {
                 covers = Set(available)
             }
         } catch {
-            if !Task.isCancelled { self.error = error.localizedDescription; rows = [] }
+            guard !Task.isCancelled else { return }
+            self.error = error.localizedDescription
+            let code = error as? ServerError
+            if code != .offline && code != .network { rows = []; covers = []; loadedAt = nil }
         }
     }
 }
@@ -146,6 +157,7 @@ struct ServerDetail: View {
     let api: ArchiveAPI
     let work: CatalogWork
     @State private var personal: PersonalRecord?
+    @State private var baseline: PersonalRecord?
     @State private var busy = false
     @State private var error = ""
     @State private var message = ""
@@ -190,7 +202,7 @@ struct ServerDetail: View {
                         Text("服务器版本 · \(conflict.favorite ? "已收藏" : "未收藏") · \(conflict.rating ?? 0) 分")
                         Text(conflict.note ?? "无笔记").textSelection(.enabled)
                         Button("放弃草稿并读取服务器版本", role: .destructive) { offerReload = true }
-                    } else if personal == nil { Button("重试") { Task { await load() } } }
+                    } else { Button("重新读取个人记录") { Task { await load() } }.disabled(busy) }
                 }
             }
             Section {
@@ -207,17 +219,39 @@ struct ServerDetail: View {
         }
         .navigationTitle(work.identifier).navigationBarTitleDisplayMode(.inline)
         .task { if personal == nil { await load() } }
+        .refreshable { await load() }
+        .toolbar {
+            Button { Task { await load() } } label: { Label("刷新个人记录", systemImage: "arrow.clockwise") }
+                .disabled(busy)
+        }
         .onChange(of: personal) { old, new in
             if old?.revision == new?.revision && old != new { message = "" }
         }
         .confirmationDialog("确认丢弃未保存的草稿？", isPresented: $offerReload) {
-            Button("使用服务器版本", role: .destructive) { personal = conflict; conflict = nil; error = "" }
+            Button("使用服务器版本", role: .destructive) { personal = conflict; baseline = conflict; conflict = nil; error = ""; message = "" }
         }
     }
 
     private func load() async {
-        do { personal = try await api.personal(work.id); error = "" }
-        catch { self.error = error.localizedDescription }
+        guard !busy else { return }
+        busy = true
+        message = ""
+        conflict = nil
+        defer { busy = false }
+        do {
+            let server = try await api.personal(work.id)
+            error = ""
+            switch PersonalRefresh.decide(base: baseline, draft: personal, server: server) {
+            case .useServer:
+                baseline = server
+                personal = server
+                message = "已读取最新记录"
+            case .keepDraft: message = "服务器记录未变，当前草稿尚未保存。"
+            case .conflict:
+                conflict = server
+                error = "其他设备已修改，草稿仍保留。"
+            }
+        } catch { self.error = error.localizedDescription }
     }
 
     private func save() async {
@@ -227,6 +261,7 @@ struct ServerDetail: View {
         defer { busy = false }
         do {
             personal = try await api.personal(work.id, save: original)
+            baseline = personal
             error = ""
             message = "已保存"
             conflict = nil
