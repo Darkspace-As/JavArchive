@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -61,3 +61,17 @@ class CollectionOutput(CollectionInput):
 
 class Toggle(StrictModel):
     enabled: bool
+
+
+class ViewingInput(StrictModel):
+    viewed_on: date
+
+
+class ViewingOutput(ViewingInput):
+    id: UUID
+
+
+class ViewingPage(StrictModel):
+    count: int
+    last_viewed_on: date | None
+    items: list[ViewingOutput]

@@ -12,9 +12,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from backup_validation import DUMP, ENCRYPTED, MANIFEST_LIMIT, check_archive, parse_manifest, verified_dump
+
 ROOT = Path(__file__).resolve().parents[1]
-DUMP = 'catalog.dump'
-ENCRYPTED = 'catalog.dump.gpg'
 NAME = re.compile(r'backup-\d{8}T\d{6}Z-[a-f0-9]{8}')
 MANIFEST = 'manifest.json'
 
@@ -110,41 +110,31 @@ def verify(folder):
     if folder.is_symlink() or not folder.is_dir():
         raise ValueError('Invalid backup directory')
     meta = folder / MANIFEST
-    if meta.is_symlink() or not meta.is_file() or meta.stat().st_size > 8192:
+    if meta.is_symlink() or not meta.is_file() or meta.stat().st_size > MANIFEST_LIMIT:
         raise ValueError('Invalid backup manifest')
-    data = json.loads(meta.read_text(encoding='utf-8'))
-    if not isinstance(data, dict):
-        raise ValueError('Invalid backup manifest')
-    if type(data.get('schema')) is not int or type(data.get('bytes')) is not int:
-        raise ValueError('Invalid manifest fields')
-    if not isinstance(data.get('created_at'), str):
-        raise ValueError('Invalid backup timestamp')
-    if datetime.fromisoformat(data['created_at']).tzinfo is None:
-        raise ValueError('Missing timezone')
-    expected = {1: DUMP, 2: ENCRYPTED}.get(data.get('schema'))
-    if expected is None or data.get('file') != expected:
-        raise ValueError('Unsupported backup format')
-    path = folder / expected
-    if any(p.is_symlink() or not p.is_file() for p in (path, meta)):
+    with meta.open('rb') as stream:
+        data = parse_manifest(stream.read(MANIFEST_LIMIT + 1))
+    path = folder / data['file']
+    if path.is_symlink() or not path.is_file():
         raise ValueError('Invalid backup files')
-    if meta.stat().st_size > 8192:
-        raise ValueError('Invalid backup manifest')
-    if (not re.fullmatch(r'[a-f0-9]{64}', str(data.get('sha256', ''))) or
-            data.get('bytes') != path.stat().st_size or not path.stat().st_size or
-            digest(path) != data['sha256']):
+    if data['bytes'] != path.stat().st_size or digest(path) != data['sha256']:
         raise ValueError('Backup checksum or size mismatch')
     return data
 
 
+def preflight(folder, run=compose, *, key=None):
+    """Check checksum, decryption and archive TOC, without creating a database."""
+    with verified_dump(folder, verify=verify, decrypt=crypt, key=key) as (plain, data):
+        check_archive(plain, run)
+        return {"schema": data["schema"], "encrypted": data["schema"] == 2,
+                "checksum_verified": True, "archive_toc_readable": True, "restored": False}
+
+
 def restore_new(folder, run=compose, *, key=None):
-    data = verify(folder)
-    if data['schema'] == 2:
-        key_file(key)
-        with tempfile.TemporaryDirectory(prefix='javarchive-restore-') as temp:
-            plain = Path(temp) / DUMP
-            crypt(folder / ENCRYPTED, plain, key, decrypt=True)
-            return restore_plain(plain, run)
-    return restore_plain(folder / DUMP, run)
+    # Inspect the same decrypted dump before allocating a new database.
+    with verified_dump(folder, verify=verify, decrypt=crypt, key=key) as (plain, _):
+        check_archive(plain, run)
+        return restore_plain(plain, run)
 
 
 def restore_plain(path, run):
@@ -169,7 +159,7 @@ def inventory(root):
             continue
         try:
             data = verify(folder)
-            rows.append({"name": folder.name, "created_at": data["created_at"],
+            rows.append({"name": folder.name, "created_at": datetime.fromisoformat(data["created_at"]).astimezone(timezone.utc).isoformat(),
                          "bytes": data["bytes"], "encrypted": data["schema"] == 2,
                          "verified": True})
         except (OSError, ValueError, KeyError, TypeError):
@@ -238,6 +228,9 @@ def main():
     prune.add_argument('--apply', action='store_true')
     verify_parser = sub.add_parser('verify')
     verify_parser.add_argument('folder', type=Path)
+    check_parser = sub.add_parser('preflight')
+    check_parser.add_argument('folder', type=Path)
+    check_parser.add_argument('--confirm-trusted-backup', action='store_true', required=True)
     restore_parser = sub.add_parser('restore-new')
     restore_parser.add_argument('folder', type=Path)
     restore_parser.add_argument('--confirm-trusted-backup', action='store_true', required=True)
@@ -257,6 +250,8 @@ def main():
             publish_status(args.root, args.status_dir, 'inventory')
         elif args.action == 'verify':
             print(json.dumps(verify(args.folder), indent=2))
+        elif args.action == 'preflight':
+            print(json.dumps(preflight(args.folder, key=args.key_file), indent=2))
         elif args.action == 'restore-new':
             print('Restored to isolated database:', restore_new(args.folder, key=args.key_file))
         else:

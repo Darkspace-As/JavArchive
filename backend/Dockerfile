@@ -12,4 +12,5 @@ COPY backend/scripts ./scripts
 RUN pip install --no-cache-dir -c constraints-ci.txt /tmp/plugin-sdk /tmp/metadata-tools . && useradd --create-home --uid 10001 appuser && mkdir -p /run/javarchive && chown 10001:10001 /run/javarchive
 USER appuser
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Avoid logging private request paths and query strings by default.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

@@ -8,6 +8,8 @@ from fastapi.encoders import jsonable_encoder
 
 from app.catalog import tables as t
 from app.personal import service as s
+from app.personal import viewings as journal
+from app.personal.schemas import ViewingInput, ViewingOutput, ViewingPage
 from app.personal.schemas import CollectionInput, CollectionOutput, FollowKind, RecordInput, RecordOutput, Toggle, WatchStatus
 from app.security.auth import DB
 
@@ -22,6 +24,23 @@ def record(work_id: UUID, db: DB):
 @router.put("/works/{work_id}", response_model=RecordOutput)
 def update_record(work_id: UUID, body: RecordInput, db: DB):
     return s.save_record(db, work_id, body)
+
+
+@router.get("/works/{work_id}/viewings", response_model=ViewingPage)
+def viewings(work_id: UUID, db: DB, limit: int = Query(30, ge=1, le=100),
+             offset: int = Query(0, ge=0)):
+    return journal.list_viewings(db, work_id, limit, offset)
+
+
+@router.put("/works/{work_id}/viewings/{viewing_id}", response_model=ViewingOutput)
+def put_viewing(work_id: UUID, viewing_id: UUID, body: ViewingInput, db: DB):
+    return journal.put_viewing(db, work_id, viewing_id, body)
+
+
+@router.delete("/works/{work_id}/viewings/{viewing_id}", status_code=204)
+def delete_viewing(work_id: UUID, viewing_id: UUID, db: DB):
+    journal.delete_viewing(db, work_id, viewing_id)
+    return Response(status_code=204)
 
 
 @router.get("/records")
@@ -133,7 +152,10 @@ def export(db: DB):
         "memberships": rows(s.work_query().join(s.items, s.items.c.work_id == t.works.c.id)
                             .add_columns(s.items.c.collection_id)),
         "following": {kind: rows(s.follow_query(kind)) for kind in s.follows},
-        "events": rows(sa.select(t.personal_events))}
+        "events": rows(sa.select(t.personal_events)),
+        "viewings": rows(sa.select(t.personal_viewings).order_by(
+            t.personal_viewings.c.work_id, t.personal_viewings.c.viewed_on,
+            t.personal_viewings.c.id))}
     content = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
     if len(content) > 20_000_000:
         raise HTTPException(413, "Personal export exceeds 20 MB; use database backup")

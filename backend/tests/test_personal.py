@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
@@ -101,3 +103,48 @@ def test_follow_lifecycle(setup, kind):
     assert c.delete("/api/v1/references/" + kind + "/" + reference["id"]).status_code == 409
     assert c.put(path, json={"enabled": False}).json() == {"enabled": False}
     assert c.delete("/api/v1/references/" + kind + "/" + reference["id"]).status_code == 204
+
+
+def test_explicit_viewing_diary(setup):
+    c, work = setup
+    path = ROOT + "/works/" + work["id"] + "/viewings"
+    assert c.get(path).json() == {"count": 0, "last_viewed_on": None, "items": []}
+    first = path + "/" + str(uuid4())
+    second = path + "/" + str(uuid4())
+    assert c.put(first, json={"viewed_on": "2026-02-30"}).status_code == 422
+    for _ in range(2):
+        response = c.put(first, json={"viewed_on": "2026-01-01"})
+        assert response.status_code == 200, response.text
+    assert c.put(first, json={"viewed_on": "2026-01-02"}).status_code == 409
+    assert c.put(second, json={"viewed_on": "2026-01-03"}).status_code == 200
+    page = c.get(path + "?limit=1").json()
+    assert page["count"] == 2 and page["last_viewed_on"] == "2026-01-03"
+    assert page["items"][0]["viewed_on"] == "2026-01-03"
+    assert c.get(path + "?limit=1&offset=1").json()["items"][0]["viewed_on"] == "2026-01-01"
+    assert c.get(ROOT + "/summary").json()["viewings"] == 2
+    assert c.get(ROOT + "/works/" + work["id"]).json()["watch_status"] == "untracked"
+    assert c.get(ROOT + "/events").json() == []
+    assert len(c.get(ROOT + "/export").json()["viewings"]) == 2
+    assert c.delete(second).status_code == 204
+    assert c.delete(second).status_code == 204
+    assert c.get(path).json()["last_viewed_on"] == "2026-01-01"
+    assert c.delete("/api/v1/works/" + work["id"]).status_code == 200
+    assert c.get(path).json()["count"] == 1
+    assert c.get(ROOT + "/works/" + str(uuid4()) + "/viewings").status_code == 404
+    del app.dependency_overrides[require_admin]
+    assert c.get(path).status_code == 401
+    assert c.put(first, json={"viewed_on": "2026-01-01"}).status_code == 401
+    assert c.delete(first).status_code == 401
+
+
+def test_diary_isolated_between_works(setup):
+    c, work = setup
+    another = c.post("/api/v1/works", json={
+        "namespace": "test", "identifier": "fixture-002", "title": "Fixture two"}).json()
+    viewing_id = str(uuid4())
+    path = ROOT + "/works/" + work["id"] + "/viewings"
+    other = ROOT + "/works/" + another["id"] + "/viewings"
+    assert c.put(path + "/" + viewing_id, json={"viewed_on": "2026-01-01"}).status_code == 200
+    assert c.get(other).json()["count"] == 0
+    assert c.delete(other + "/" + viewing_id).status_code == 204
+    assert c.get(path).json()["count"] == 1

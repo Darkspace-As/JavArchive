@@ -40,3 +40,16 @@ python scripts/backup.py --key-file "$HOME/.javarchive-secrets/backup.key" resto
 网页状态（可选）：仓库根执行 `mkdir -p backup-status && chmod 755 backup-status`；使用 `docker compose -f compose.yaml -f compose.backup-status.yaml up -d --build`。宿主机备份命令加 `--status-dir backup-status`（位于子命令前）。目录只能包含聚合状态，不要把密钥、归档或其他文件放进去。报告显示最近一次检查与数量，不代表调度仍运行。宿主机 cron/loop 自行负责执行和告警。
 
 远程备份可由管理员将已加密的整个备份目录复制到授权私有存储，并在目标机器再次 verify 和独立恢复；本版没有自动网络传输、第三方云账号或远程存储凭证管理。密钥分开保管。
+
+
+## 整合候选：恢复前预检查
+
+文件大小和 SHA-256 只能证明内容与 manifest 一致。新增宿主机命令（备份及密钥均由操作者自己保管，路径为占位示例）：
+
+```sh
+python scripts/backup.py --key-file "$HOME/.javarchive-secrets/backup.key" preflight backups/<实际目录> --confirm-trusted-backup
+```
+
+旧明文格式1不需要 --key-file；加密格式2必须提供正确密钥。命令严格检查 manifest 字段、重复键、格式、时间、大小及校验和，随后用 GnuPG 解密并调用 Compose 数据库容器内的 pg_restore --list 检查归档目录（TOC）。只输出聚合状态，不输出数据库对象名、密码或明文；不创建数据库、不执行恢复、不修改原备份。退出码非零表示检查失败；成功报告 restored=false，仍不能证明全部数据块可读或实际恢复成功。
+
+restore-new 自动执行相同前置检查，成功后才创建随机隔离数据库，且复用同一已解密临时文件。解密文件位于私有临时目录，正常/异常返回清理，系统强制终止或断电仍可能遗留；使用加密磁盘。现有可信目录、无并行修改及禁止不可信归档的要求不变。manifest 格式1/2 的历史脚本生成字段均保留，不接受非标准附加字段。保留策略按 UTC 时间排序，仍需人工确认独立可恢复副本；不自动清理明文备份。CI 增加恢复前检查及观看日记合成记录的恢复断言。实际 PostgreSQL 和完整 CI 验收待执行。

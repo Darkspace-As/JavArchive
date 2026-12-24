@@ -2,6 +2,17 @@ import { createContext, useContext } from 'react'
 import type { ReactNode } from 'react'
 export type Locale='zh-CN'|'en'|'ja'
 const translations:Record<string,[string,string]>={
+  "隐私保护": ["Privacy protection","プライバシー保護"],
+  "切到后台时锁定工作区": ["Lock workspace in background","バックグラウンドで作業領域をロック"],
+  "锁定会退出当前页面并要求重新登录；未保存的修改会丢失。": ["Locking signs out this page and requires sign-in again. Unsaved changes will be lost.","ロックするとこのページからログアウトし、再ログインが必要です。未保存の変更は失われます。"],
+  "锁定工作区": ["Lock workspace","作業領域をロック"],
+  "本页已锁定，但未确认服务器会话已撤销。重新连接后请登录，并检查会话状态。": ["This page is locked, but server session revocation was not confirmed. Reconnect, sign in and check session status.","このページはロックされましたが、サーバーセッションの無効化は未確認です。再接続後にログインし、セッションの状態を確認してください。"],
+  "观看日记": ["Viewing diary","視聴日記"],
+  "观看次数": ["Viewing count","視聴回数"],
+  "最近观看日期": ["Last viewing date","最終視聴日"],
+  "观看日期": ["Viewing date","視聴日"],
+  "添加观看记录": ["Add viewing entry","視聴記録を追加"],
+  "删除这条观看记录？": ["Delete this viewing entry?","この視聴記録を削除しますか？"],
   "个人记录已保存": ["Personal record saved","個人記録を保存しました"],
   "收起筛选": ["Hide filters","絞り込みを閉じる"],
   "高级筛选": ["Advanced filters","詳細条件"],

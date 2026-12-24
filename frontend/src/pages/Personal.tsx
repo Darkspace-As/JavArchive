@@ -8,7 +8,7 @@ import { WorkDetail } from './Library'
 import { watchLabels, FollowButton } from './PersonalPanel'
 import type { WatchStatus, FollowKind } from './PersonalPanel'
 
-type Summary={records:number;favorites:number;rated:number;average_rating:number|null;notes:number;collections:number;following:Record<string,number>;watch_status:Record<WatchStatus,number>}
+type Summary={viewings:number;records:number;favorites:number;rated:number;average_rating:number|null;notes:number;collections:number;following:Record<string,number>;watch_status:Record<WatchStatus,number>}
 type Item={work_id:string;title:string;namespace:string;identifier:string;archived:boolean}
 type RecordItem=Item&{favorite:boolean;rating:number|null;watch_status:WatchStatus;note:string|null;personal_tags:string[]}
 type Collection={id:string;name:string;description:string|null;count:number}
@@ -22,10 +22,11 @@ export function Personal({related}:{related:(kind:Kind,ref:Ref)=>void}){
   const summary=useData<Summary>('/personal/summary',rev)
   const changed=()=>{setDetail(null);refresh(n=>n+1)}
   if(detail)return <WorkDetail id={detail} back={changed} changed={changed}/>
-  return <Page title="个人空间" caption="收藏、私人笔记、评分、观看状态及关注均与来源资料独立。" action={<button disabled={busy} onClick={async()=>{if(!window.confirm('导出包含私人笔记的 JSON？请妥善保管文件。'))return;setBusy(true);setError('');try{await download('/personal/export','javarchive-personal.json')}catch(e){setError(errorText(e))}finally{setBusy(false)}}}>{t("导出个人资料")}</button>}>
+  return <Page title="个人空间" caption="收藏、私人笔记、评分、观看状态及关注均与来源资料独立。" action={<button disabled={busy} onClick={async()=>{if(!window.confirm('导出包含私人笔记与观看日记的 JSON？请妥善保管文件。'))return;setBusy(true);setError('');try{await download('/personal/export','javarchive-personal.json')}catch(e){setError(errorText(e))}finally{setBusy(false)}}}>{t("导出个人资料")}</button>}>
     {error&&<p role="alert" className="error">{error}</p>}
     <State loading={summary.loading} error={summary.error}>{summary.data&&<><div className="stats">
       {([['favorites','收藏作品'],['collections','收藏夹'],['rated','已评分'],['notes','私人笔记'],['records','已保存记录']] as const).map(([k,label])=><div className="stat" key={k}><span>{label}</span><strong>{summary.data?.[k]}</strong></div>)}
+      <div className="stat"><span>{t("观看次数")}</span><strong>{summary.data.viewings}</strong></div>
       <div className="stat"><span>{t("平均评分")}</span><strong>{summary.data.average_rating===null?'—':Number(summary.data.average_rating).toFixed(1)}</strong></div>
     </div><div className="toolbar">{Object.entries(summary.data.watch_status).map(([k,v])=><span className="chip" key={k}>{watchLabels[k as WatchStatus]} {v}</span>)}<span className="chip">关注 {Object.values(summary.data.following).reduce((a,b)=>a+b,0)}</span></div></>}</State>
     <div className="toolbar" aria-label={t("个人空间导航")}>{([['favorites','我的收藏'],['records','个人记录'],['collections','收藏夹'],['following','关注'],['events','操作历史']] as [Tab,string][]).map(([k,label])=><button key={k} aria-pressed={tab===k} className={tab===k?'primary':''} onClick={()=>setTab(k)}>{label}</button>)}</div>

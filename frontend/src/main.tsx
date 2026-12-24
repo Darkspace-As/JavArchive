@@ -18,6 +18,7 @@ import { LocaleProvider, initialLocale, readPreference, writePreference, useT } 
 import type { Locale } from './i18n'
 import { initPwa, InstallPanel, ConnectionNotice } from './pwa'
 import { readView, writeView } from './navigation'
+import { AUTO_LOCK_KEY, autoLockEnabled, requiresReauth, markReauth } from './privacy'
 import './style.css'
 
 type View = 'home'|'works'|Kind|'data'|'plugins'|'collection'|'tasks'|'review'|'quality'|'personal'|'system'|'settings'
@@ -58,14 +59,22 @@ function Home({navigate}:{navigate:(v:View)=>void}) {
     <div className="panel"><h2>{t('快速操作')}</h2><div className="toolbar">{(['collection','tasks','quality','system','settings'] as const).map(v=><button key={v} onClick={()=>navigate(v)}>{t(menu.find(m=>m[0]===v)![1])}</button>)}</div></div>
   </Page>
 }
-function Settings({theme,change,locale,setLocale}:{theme:string;change:(t:string)=>void;locale:Locale;setLocale:(v:Locale)=>void}) {
+function Settings({theme,change,locale,setLocale,autoLock,setAutoLock,lock}:{
+  theme:string;change:(t:string)=>void;locale:Locale;setLocale:(v:Locale)=>void;
+  autoLock:boolean;setAutoLock:(v:boolean)=>void;lock:()=>void
+}) {
   const t=useT(),health=useData<{version:string;database:string}>('/health')
   return <Page title="系统设置" caption="本机工作区偏好"><div className="panel form">
     <label>{t('显示主题')}<select value={theme} onChange={e=>change(e.target.value)}><option value="system">{t('跟随系统')}</option><option value="light">{t('浅色')}</option><option value="dark">{t('深色')}</option></select></label>
     <label>{t('界面语言')}<select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select></label>
     <small>{t('语言覆盖主要业务页面；部分动态提示和来源内容保留原文。')}</small>
     <State loading={health.loading} error={health.error}><p>{t('后端版本')}：{health.data?.version} · {t('数据库')}：{health.data?.database}</p></State>
-    <p>{t('当前为单管理员、本机部署版本；授权在线来源须由服务器登记并验收。')}</p></div><InstallPanel/></Page>
+    <p>{t('当前为单管理员、本机部署版本；授权在线来源须由服务器登记并验收。')}</p></div>
+    <section className="panel form"><h2>{t('隐私保护')}</h2>
+      <label className="inline"><input type="checkbox" checked={autoLock} onChange={e=>setAutoLock(e.target.checked)}/>{t('切到后台时锁定工作区')}</label>
+      <small>{t('锁定会退出当前页面并要求重新登录；未保存的修改会丢失。')}</small>
+      <button type="button" onClick={lock}>{t('锁定工作区')}</button>
+    </section><InstallPanel/></Page>
 }
 const groups:[string,View[]][]=[['工作区',['home','works','personal']],['资料字典',['people','studios','publishers','series','tags','sources']],['管理工具',['data','plugins','collection','tasks','review','quality','system','settings']]]
 const symbols:Partial<Record<View,string>>={home:'⌂',works:'▤',personal:'☆',people:'◉',studios:'▥',publishers:'▧',series:'≡',tags:'◇',sources:'↗',data:'⇅',plugins:'⊞',collection:'◎',tasks:'◷',review:'✓',quality:'▦',system:'◈',settings:'⚙'}
@@ -87,12 +96,54 @@ function Workspace({locale,setLocale}:{locale:Locale;setLocale:(v:Locale)=>void}
   const [view,setView]=useState<View>(()=>readView(history.state,views));const [filter,setFilter]=useState<Filter|undefined>()
   const [theme,setTheme]=useState(()=>{const s=readPreference('javarchive-theme','system');return ['system','light','dark'].includes(s)?s:'system'})
   const [error,setError]=useState('');const [retry,setRetry]=useState(0)
-  useEffect(()=>{let active=true;setReady(false);setError('')
-    api<Identity>('/auth/me').then(u=>{if(active)setUser(u)}).catch(e=>{if(active){setUser(null);if(errorText(e)!=='Login required'&&errorText(e)!=='Session expired or invalid')setError(errorText(e))}}).finally(()=>{if(active)setReady(true)})
+  const [autoLock,setAutoLock]=useState(()=>autoLockEnabled(readPreference(AUTO_LOCK_KEY,'off')))
+  const [initialLock]=useState(()=>requiresReauth(()=>window.sessionStorage))
+  const locked=useRef(initialLock),locking=useRef(false)
+  const storage=()=>window.sessionStorage
+  useEffect(()=>{writePreference(AUTO_LOCK_KEY,autoLock?'on':'off')},[autoLock])
+  useEffect(()=>{
+    let active=true
+    const controller=new AbortController()
+    setReady(false);setError('')
+    if(locked.current){
+      setUser(null);setView('home');setFilter(undefined);writeView(history,'home',true);setReady(true)
+    }else{
+      api<Identity>('/auth/me','GET',undefined,false,controller.signal)
+        .then(u=>{if(active&&!locked.current)setUser(u)})
+        .catch(e=>{if(active&&!locked.current){setUser(null);if(errorText(e)!=='Login required'&&errorText(e)!=='Session expired or invalid')setError(errorText(e))}})
+        .finally(()=>{if(active&&!locking.current)setReady(true)})
+    }
     const expire=()=>{setUser(null);setView('home');setFilter(undefined);writeView(history,'home',true)}
     window.addEventListener('session-expired',expire)
-    return()=>{active=false;window.removeEventListener('session-expired',expire)}
+    return()=>{active=false;controller.abort();window.removeEventListener('session-expired',expire)}
   },[retry])
+
+  async function logout(){
+    if(locking.current)return
+    // Hide/unmount all authenticated views before attempting a network request.
+    locking.current=true;locked.current=true;markReauth(storage,true)
+    setUser(null);setView('home');setFilter(undefined);setReady(false);setError('')
+    writeView(history,'home',true)
+    const controller=new AbortController()
+    const timeout=window.setTimeout(()=>controller.abort(),8000)
+    try{
+      await api('/auth/logout','POST',undefined,false,controller.signal)
+    }catch{
+      // Stay signed out locally even if server revocation could not be confirmed.
+      setError('lock-revocation-unconfirmed')
+    }finally{
+      window.clearTimeout(timeout);locking.current=false;setReady(true)
+    }
+  }
+  useEffect(()=>{
+    if(!user||!autoLock)return
+    const hide=()=>{if(document.visibilityState==='hidden')void logout()}
+    const pageHide=()=>{void logout()}
+    document.addEventListener('visibilitychange',hide)
+    window.addEventListener('pagehide',pageHide)
+    hide()
+    return()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',pageHide)}
+  },[user,autoLock])
   useEffect(()=>{document.documentElement.dataset.theme=theme;writePreference('javarchive-theme',theme)
     const media=window.matchMedia('(prefers-color-scheme: dark)')
     const update=()=>document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'||(theme==='system'&&media.matches)?'#202124':'#f7f7f8')
@@ -109,13 +160,18 @@ function Workspace({locale,setLocale}:{locale:Locale;setLocale:(v:Locale)=>void}
   const navigate=(v:View)=>{setFilter(undefined);if(v!==view)writeView(history,v);setView(v);focusMain()}
   const related=(kind:Kind,ref:Ref)=>{if(view!=='works')writeView(history,'works');setFilter({kind,id:ref.id,name:ref.name});setView('works');focusMain()}
   if(!ready)return <div className="login"><p role="status">{t('检查登录状态…')}</p></div>
-  if(!user)return <>{error&&<div className="notice">{error} <button onClick={()=>setRetry(n=>n+1)}>{t('重试')}</button></div>}<Login locale={locale} setLocale={setLocale} onLogin={u=>{setUser(u);setError('');setView('home');writeView(history,'home',true)}}/></>
-  const logout=async()=>{try{await api('/auth/logout','POST');setUser(null);setView('home');setFilter(undefined);setError('');writeView(history,'home',true)}catch(e){setError(errorText(e))}}
+  if(!user)return <>
+    {error&&<div className="notice" role="alert">{error==='lock-revocation-unconfirmed'?t('本页已锁定，但未确认服务器会话已撤销。重新连接后请登录，并检查会话状态。'):error}
+      {!locked.current&&<button onClick={()=>setRetry(n=>n+1)}>{t('重试')}</button>}</div>}
+    <Login locale={locale} setLocale={setLocale} onLogin={u=>{
+      locked.current=false;markReauth(storage,false);setUser(u);setError('');setView('home');writeView(history,'home',true)
+    }}/>
+  </>
   return <div className="shell"><a className="skip-link" href="#main-content">{t('跳转至内容')}</a><aside className="desktop-sidebar"><div className="brand">JavArchive <small>1.0.0-rc.9</small></div><Navigation view={view} navigate={navigate}/>
     <div className="account"><span>{user.username}</span><button onClick={()=>void logout()}>{t('退出')}</button></div></aside>
     <MobileNav view={view} navigate={navigate} logout={()=>void logout()} username={user.username}/>
     <main id="main-content" aria-label={t("主内容")} tabIndex={-1}><ConnectionNotice/>{error&&<p className="error">{error}</p>}{view==='home'?<Home navigate={navigate}/>:view==='works'?<Library key={filter?.id??'all'} filter={filter} clearFilter={()=>setFilter(undefined)}/>:
-      view==='data'?<DataCenter/>:view==='plugins'?<Plugins/>:view==='collection'?<SourceProfiles/>:view==='tasks'?<Tasks/>:view==='review'?<Review/>:view==='quality'?<Quality/>:view==='personal'?<Personal related={related}/>:view==='system'?<System/>:view==='settings'?<Settings theme={theme} change={setTheme} locale={locale} setLocale={setLocale}/>:<References key={view} kind={view} related={related}/>}</main></div>
+      view==='data'?<DataCenter/>:view==='plugins'?<Plugins/>:view==='collection'?<SourceProfiles/>:view==='tasks'?<Tasks/>:view==='review'?<Review/>:view==='quality'?<Quality/>:view==='personal'?<Personal related={related}/>:view==='system'?<System/>:view==='settings'?<Settings theme={theme} change={setTheme} locale={locale} setLocale={setLocale} autoLock={autoLock} setAutoLock={setAutoLock} lock={()=>void logout()}/>:<References key={view} kind={view} related={related}/>}</main></div>
 }
 function App(){
   const [locale,setLocale]=useState<Locale>(initialLocale)

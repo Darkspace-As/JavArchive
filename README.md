@@ -4,13 +4,17 @@
 
 **Independent · Self-hosted · Extensible**
 
-独立、自托管、可扩展的资料数据库与个人管理工作区。
+面向成年用户的私有成人影视作品番号资料归档、检索与个人记录工作区。
 
 `v1.0.0-rc.9` · Release candidate · Private project
 
 [安装部署](docs/deployment/local.md) · [使用指南](docs/guide/user-guide.md) · [发布验收](docs/development/release-acceptance.md) · [更新记录](CHANGELOG.md)
 
 </div>
+
+## 产品整合（规划）
+
+JavArchive 将成为唯一长期产品仓库；计划迁入 JavArchive-Connect 原生 iPhone/iPad 工程，统一非露骨元数据、番号、收藏、评分和观看记录。现有后端及 Web 保留，知识库交付降为可选扩展。详见 [统一产品重构计划](docs/development/unified-product-plan.md)。当前整合分支不代表迁移已验收；不得据此删除 Connect。
 
 ## 项目介绍
 
