@@ -372,3 +372,14 @@ plugin_approvals = sa.Table(
     sa.Column("fingerprint", sa.String(64), nullable=False),
     sa.Column("approved_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
 )
+
+# Explicit, private viewing diary. No automatic browser or source tracking.
+personal_viewings = sa.Table(
+    "personal_viewings", metadata,
+    sa.Column("work_id", sa.Uuid(), sa.ForeignKey("works.id", ondelete="RESTRICT"),
+              primary_key=True),
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("viewed_on", sa.Date(), nullable=False),
+)
+sa.Index("ix_personal_viewings_work_date", personal_viewings.c.work_id,
+         personal_viewings.c.viewed_on, personal_viewings.c.id)

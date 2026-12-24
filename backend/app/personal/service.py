@@ -172,6 +172,7 @@ def summary(db):
         return db.scalar(sa.select(sa.func.count()).select_from(table).where(*conditions))
     return {
         "records": count(records), "favorites": count(records, records.c.favorite.is_(True)),
+        "viewings": count(t.personal_viewings),
         "rated": count(records, records.c.rating.is_not(None)),
         "average_rating": db.scalar(sa.select(sa.func.avg(records.c.rating))),
         "notes": count(records, records.c.note.is_not(None), sa.func.trim(records.c.note) != ""),

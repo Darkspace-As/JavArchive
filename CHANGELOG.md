@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — unified archive integration
+
+- Add explicit private viewing diary with date, count, idempotent write/delete, Web controls and bounded private export; migration 0014. No automatic tracking or external provider change. Tests and device acceptance are pending.
+
 ## 1.0.0-rc.9 — 最终验收与搜索优化（候选）
 
 收尾修订：run 46227059606 后端、前端、集成、HTTPS 成功；浏览器因 Ubuntu 26.04 不受 Playwright 1.56 支持而失败。审计原始报告 15296124313 显示 Pillow/Starlette 62条漏洞记录、Vite 1个高危包。固定浏览器运行器为 Ubuntu 24.04，升级相关依赖并强制审计成功才允许候选打包。新提交尚待 CI，不声称漏洞已清除。子串 p95 200.52ms、组合188.03ms 达标，全文870.74ms、模糊1492.64ms仍未达标。保留候选版本。

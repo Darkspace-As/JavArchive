@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api, errorText, query } from '../api'
 import { useData } from '../hooks'
 import { Pager, State } from '../components'
+import { ViewingDiary } from './ViewingDiary'
 
 export type WatchStatus='untracked'|'planned'|'watching'|'watched'|'dropped'
 export const watchLabels:Record<WatchStatus,string>={untracked:'未记录',planned:'计划观看',watching:'观看中',watched:'已观看',dropped:'已放弃'}
@@ -17,7 +18,7 @@ export function PersonalPanel({workId}:{workId:string}){
   return <div className="panel"><h2>{t("个人记录")}</h2><p>{t("独立保存，不会被资料同步或合并覆盖。")}</p>
     <State loading={record.loading} error={record.error}>
       {record.data&&<RecordEditor key={record.data.revision??'empty'} initial={record.data} reload={()=>refresh(n=>n+1)}/>}
-    </State><Memberships workId={workId}/></div>
+    </State><ViewingDiary key={workId} workId={workId}/><Memberships workId={workId}/></div>
 }
 function RecordEditor({initial,reload}:{initial:PersonalRecord;reload:()=>void}){
   const t=useT()
