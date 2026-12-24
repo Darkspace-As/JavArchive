@@ -2,6 +2,10 @@
 
 ## Unreleased — unified archive integration
 
+- 原生本机作品、观看、清单、封面、日记与 JSON 恢复。新增隔离 HTTPS 服务器会话、检索、预览、任务和私人记录界面。
+- TVmaze 按标题预览、选 ID 导入并更新。作品接口增加个人筛选。详见 docs/devlog/usable-app.md。
+- 固定前端锁文件，修复开发代理 Host、语言控件和跨浏览器断网测试，新增 Apple 构建门槛。
+
 - Add host-only backup preflight with strict manifest validation, decryption and archive TOC readability check before creating an isolated restore database. Keep legacy backup formats and add synthetic diary restore coverage. Full PostgreSQL/CI acceptance pending.
 
 - Add opt-in background lock and explicit workspace lock with tab-local reauthentication latch, logout failure handling, cookie rotation/revocation checks, and privacy-minimizing default HTTP access logging. Browser acceptance pending.

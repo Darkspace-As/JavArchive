@@ -97,7 +97,11 @@ def delete_reference(kind: Kind, entity_id: UUID, db: DB):
     return Response(status_code=204)
 
 
-def work_page(db, limit, offset, include_archived=False, q='', ref_kind=None, ref_id=None):
+Shelf = Literal["recent", "favorite", "rated", "viewed", "planned"]
+
+
+def work_page(db, limit, offset, include_archived=False, q='', ref_kind=None, ref_id=None,
+              shelf=None):
     stmt = sa.select(t.works.c.id)
     if not include_archived:
         stmt = stmt.where(t.works.c.archived.is_(False))
@@ -119,6 +123,23 @@ def work_page(db, limit, offset, include_archived=False, q='', ref_kind=None, re
         field = {"studios": "studio_id", "publishers": "publisher_id",
                  "series": "series_id", "sources": "source_id"}[ref_kind]
         stmt = stmt.where(t.works.c[field] == ref_id)
+    if shelf:
+        if shelf == "viewed":
+            views = t.personal_viewings.c
+            latest = sa.select(sa.func.max(views.viewed_on)).where(
+                views.work_id == t.works.c.id).scalar_subquery()
+            stmt = stmt.where(latest.is_not(None)).order_by(latest.desc())
+        elif shelf != "recent":
+            p = t.personal_records.c
+            stmt = stmt.join(t.personal_records, p.work_id == t.works.c.id)
+            if shelf == "favorite":
+                stmt = stmt.where(p.favorite.is_(True))
+            elif shelf == "planned":
+                stmt = stmt.where(p.watch_status == "planned")
+            else:
+                stmt = stmt.where(p.rating.is_not(None)).order_by(p.rating.desc())
+            stmt = stmt.order_by(p.updated_at.desc())
+        stmt = stmt.order_by(t.works.c.updated_at.desc())
     ids = list(db.scalars(stmt.order_by(t.works.c.id).limit(limit).offset(offset)))
     return hydrate(db, ids)
 
@@ -126,10 +147,11 @@ def work_page(db, limit, offset, include_archived=False, q='', ref_kind=None, re
 @router.get("/works", response_model=list[WorkOutput])
 def list_works(db: DB, limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0),
                include_archived: bool = False, q: str = Query('', max_length=250),
-               ref_kind: Kind | None = None, ref_id: UUID | None = None):
+               ref_kind: Kind | None = None, ref_id: UUID | None = None,
+               shelf: Shelf | None = None):
     if bool(ref_kind) != bool(ref_id):
         raise HTTPException(422, 'Specify both ref_kind and ref_id')
-    return work_page(db, limit, offset, include_archived, q, ref_kind, ref_id)
+    return work_page(db, limit, offset, include_archived, q, ref_kind, ref_id, shelf)
 
 
 @router.post("/works", response_model=WorkOutput, status_code=201)

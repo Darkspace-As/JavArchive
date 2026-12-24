@@ -1,5 +1,7 @@
 # 本地运行与验收
 
+本轮使用 feat/codex-usable-app，迁移目标 0014_personal_viewings。使用新环境时按下方步骤启动，已有环境先备份并验证独立恢复。前端安装使用 npm ci，Vite 开发代理保留 Host。后文版本小节仅记录各版本当时的变更。
+
 1. 安装 Docker 与 Compose v2。
 2. 复制 .env.example 为 .env，设置随机密码。
 3. docker compose config --quiet
@@ -10,7 +12,7 @@
 8. docker compose stop db，确认健康接口返回 503；docker compose start db，确认恢复。
 9. docker compose down 保留数据；不要使用 -v，除非明确需要删除数据库。
 
-旧版本未设置身份认证；v0.2.0 新增单管理员，仍不允许公网访问。CI 应验证单元测试、前端构建、Compose 与真实数据库连通性。依赖直接版本已固定；传递依赖锁文件待实际安装后生成。
+旧版本未设置身份认证；v0.2.0 新增单管理员，仍不允许公网访问。CI 应验证单元测试、前端构建、Compose 与真实数据库连通性。依赖直接版本已固定；前端传递依赖已提交 package-lock.json。
 
 ## v0.1.0
 升级前备份数据库。Compose 会先运行 migrate 服务；该容器成功退出是正常状态。查看 docker compose logs migrate 确认迁移。打开 /api/docs 使用资料接口。CI 冒烟脚本只允许在独立测试库运行。禁止在个人库执行 CI 脚本或 down -v。

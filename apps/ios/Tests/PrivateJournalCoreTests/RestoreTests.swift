@@ -26,6 +26,7 @@ final class RestoreTests: XCTestCase {
         }
         var item = LibraryItem(code: "ABC-012", title: "测试")
         item.favorite = true
+        item.cover = Data([0,1,2,254,255])
         item.note = "keep me"
         item.watched = ["2025-04-02", "2025-04-02"]
         item.lists = ["周末"]

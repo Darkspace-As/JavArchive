@@ -148,3 +148,18 @@ def test_diary_isolated_between_works(setup):
     assert c.get(other).json()["count"] == 0
     assert c.delete(other + "/" + viewing_id).status_code == 204
     assert c.get(path).json()["count"] == 1
+
+
+def test_personal_shelves_before_pagination(setup):
+    c, work = setup
+    url = "/api/v1/works?shelf="
+    assert c.get(url + "favorite").json() == []
+    assert c.get(url + "unknown").status_code == 422
+    path = ROOT + "/works/" + work["id"]
+    assert c.put(path, json={"rating": 7, "favorite": True, "watch_status": "planned"}).is_success
+    assert c.get(url + "viewed").json() == []
+    assert c.put(path + "/viewings/" + str(uuid4()), json={"viewed_on": "2025-01-01"}).is_success
+    for shelf in ("recent", "favorite", "rated", "viewed", "planned"):
+        assert c.get(url + shelf + "&limit=1&q=fixture").json() == [work]
+        assert not c.get(url + shelf + "&offset=1").json()
+        assert not c.get(url + shelf + "&q=missing").json()

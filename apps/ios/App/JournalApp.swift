@@ -6,34 +6,34 @@ import PrivateJournalCore
 @MainActor
 struct JournalApp: App {
     @StateObject private var model = JournalModel()
-    @Environment(\.scenePhase) private var phase
+    @StateObject private var connection = Connection()
 
     var body: some Scene {
         WindowGroup {
-            TabView {
-                JournalHome(model: model)
-                    .tabItem { Label("日记", systemImage: "book.closed") }
-                NavigationStack {
-                    Form {
-                        Section("隐私与存储") {
-                            NavigationLink("存储与备份") { BackupView(model: model) }
-                        }
-                        Section("关于") {
-                            LabeledContent("版本", value: "0.1.0 · 开发候选")
-                        }
-                    }
-                    .navigationTitle("设置")
-                }
-                .tabItem { Label("设置", systemImage: "gearshape") }
-            }
-            .overlay {
-                if phase != .active {
-                    Rectangle().fill(.background).ignoresSafeArea()
-                        .overlay { Image(systemName: "lock.shield").font(.largeTitle).foregroundStyle(.secondary) }
-                        .accessibilityLabel("隐私遮罩")
+            Group {
+                if let account = connection.current {
+                    ServerTabs(account: account).id(account.id)
+                } else {
+                    LocalTabs(model: model).task { model.openIfNeeded() }
                 }
             }
-            .task { model.openIfNeeded() }
+            .environmentObject(connection)
+            .tint(.archiveRose)
+            .modifier(PrivacyScreen())
+        }
+    }
+}
+
+struct PrivacyScreen: ViewModifier {
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if phase != .active {
+                Rectangle().fill(.background).ignoresSafeArea()
+                    .overlay { Image(systemName: "lock.shield").font(.largeTitle).foregroundStyle(.secondary) }
+                    .accessibilityLabel("隐私遮罩")
+            }
         }
     }
 }

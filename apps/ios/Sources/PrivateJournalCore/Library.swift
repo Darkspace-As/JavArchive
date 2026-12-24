@@ -23,6 +23,7 @@ public struct LibraryItem: Identifiable, Equatable, Codable, Sendable {
     public var note = ""
     public var lists: [String] = []
     public var watched: [String] = []
+    public var cover: Data?
     public var modified = Date()
 
     public init(id: UUID = UUID(), code: String, title: String) {
@@ -36,7 +37,7 @@ public struct LibraryItem: Identifiable, Equatable, Codable, Sendable {
     }
 
     func validate() throws {
-        guard !identity.isEmpty, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        guard (cover?.count ?? 0) <= 300_000, !identity.isEmpty, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               [title, people, studio, code].allSatisfy({ $0.utf8.count <= 2000 && !$0.contains("\0") }),
               note.utf8.count <= 40000, !note.contains("\0"),
               release.isEmpty || JournalEntry.validDate(release),

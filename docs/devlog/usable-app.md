@@ -17,3 +17,9 @@ WSL 包含开发依赖的 pip-audit 提示 pytest、Pillow。升级 pytest 9.0.3
 ## TVmaze 资料接入
 
 WSL Ubuntu 24.04，PG 16.16。FastAPI TestClient 通过真实管理员会话、插件子进程、外部 HTTPS、实际任务 claim 和 execute_claim，对 [TVmaze 768](https://www.tvmaze.com/shows/768) 预览 10 选 1，首轮新增，第二轮勾选说明并补全，第三轮跳过。原 UUID、个人记录、观看记录保留，退出后 401。pg_dump 恢复到另一独立库，核对 157 字符简介、收藏、评分 8、测试笔记、观看次数 1。未宣称上游恰好发生内容变动。另跑模拟和回归，后端 71、运维 43、Web 11 通过，ruff、TS/Vite 成功。JavDB 暂无服务授权。Apple 检查 159402438863 为计费阻塞，零步骤。
+
+## SwiftUI 与服务器
+
+0.2 原生候选。沿用本机 SQLite，新增照片选择器缩略图、封面网格、足迹、收藏、个人评分榜、清单和关联资料。服务器使用独立临时会话，支持作品与筛选、私有封面、个人记录 revision、观看 UUID、清单成员、TVmaze 预览、提交和任务。无自动全量上传或离线写入队列。系统 TabView、iPad 侧栏适配、iOS 26 玻璃效果有旧版回退。
+
+WSL Swift 6.1.2 核心 10 项通过，包含临时证书信任隔离于测试进程的 HTTPS 集成。真实 Uvicorn + PostgreSQL 16.16、Worker，拒绝未授权账号、管理员登录、会话隔离、过期 revision 冲突、重复观看写入、个人筛选、实际 TVmaze 搜索并提交已有作品、轮询至跳过、退出通过。SwiftUI 文件 swiftc -parse 成功，未进行 Apple 类型检查与 UI 运行。Python 3.12 后端 72、运维 43 通过。原有 ./scripts/ci/browser_smoke.py 在 Windows 发现 Vite Host 重写引发 403、语言控件精确标签缺失及 worker 网络模拟不一致，已修复。
