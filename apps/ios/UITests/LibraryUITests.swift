@@ -2,6 +2,14 @@ import XCTest
 
 final class LibraryUITests: XCTestCase {
     @MainActor
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
     func testAddSearchEditAndReopen() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -20,9 +28,11 @@ final class LibraryUITests: XCTestCase {
         app.buttons["work.save"].tap()
         let card = app.descendants(matching: .any).matching(identifier: "library.card." + code).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5))
+        capture("Library")
         card.tap()
         let edit = app.buttons["work.edit"]
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        capture("Detail")
         edit.tap()
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         title.tap()
@@ -38,6 +48,7 @@ final class LibraryUITests: XCTestCase {
         search.tap()
         search.typeText("Updated")
         XCTAssertTrue(card.waitForExistence(timeout: 5))
+        capture("Search after relaunch")
         search.typeText("Missing")
         XCTAssertTrue(card.waitForNonExistence(timeout: 5))
     }

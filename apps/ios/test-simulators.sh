@@ -21,8 +21,12 @@ print(next(d["identifier"] for d in devices
     device=$(xcrun simctl create "JavArchive-$family-$$" "$kind" "$runtime")
     [[ "$device" =~ ^[A-Fa-f0-9-]{36}$ ]] || exit 1
     trap 'xcrun simctl delete "$device"' EXIT
+    result=()
+    if [[ -n "${EVIDENCE:-}" ]]; then
+        result+=(-resultBundlePath "$EVIDENCE/$family.xcresult")
+    fi
     xcodebuild test -project JavArchiveJournal.xcodeproj -scheme JavArchiveJournal \
-        -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO
+        -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO ${result[@]+"${result[@]}"}
     xcrun simctl delete "$device"
     trap - EXIT
 done

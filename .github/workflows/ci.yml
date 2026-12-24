@@ -191,8 +191,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
-      - run: bash verify-apple.sh
-      - run: bash test-simulators.sh
+      - run: bash apple-evidence.sh
+      - name: Save simulator build and test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apple-simulators-${{ github.sha }}
+          path: apps/ios/apple-results/
+          retention-days: 14
+          if-no-files-found: warn
 
   candidate-artifact:
     needs: [backend, frontend, integration, private-https, browser, dependency-audit, apple]

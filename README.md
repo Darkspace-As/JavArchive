@@ -16,6 +16,7 @@
 
 iPhone 和 iPad 是日常查询、收藏、评分和记录入口。首次使用可直接在本机建库，或登录私有 JavArchive 服务器。Web 负责资料管理、批量导入、来源配置、冲突审核和运维。连接模式与本机库分开存储。
 
+- [当前验收](docs/development/current-acceptance.md) · [设备测试版安装](docs/development/device-beta.md)
 - [iOS 安装、备份与恢复](apps/ios/README.md)
 - [真实来源接入与配置](docs/plugins/sources-live.md)
 - [本轮验证结果](docs/devlog/usable-app.md)

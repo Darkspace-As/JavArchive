@@ -6,3 +6,10 @@ DerivedData/
 *.sqlite
 *.sqlite-*
 *.xcuserstate
+/apple-results/
+/device-build/
+*.ipa
+*.xcarchive
+*.xcresult
+*.mobileprovision
+*.p12
